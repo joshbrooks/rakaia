@@ -226,6 +226,20 @@ and recording what happened*, or *deciding what to do about what happened*. The
 first is in. The second is a decision of its own, and wants an ADR before it wants
 an implementation.
 
+## Update — 2026-11-30: the boundary runs both ways, and the envelope is shared
+
+`test_tier_boundary.py` now also fails when the protocol server imports the
+framework, and holds `django_rakaia` to the same line (#406). It found one such
+import: the append rules build each event's envelope from `context` (provenance,
+correlation id, tags). That module imports nothing but `types`, and every store
+applies it, so it is part of the log both tiers share rather than of the
+framework. It moves to the shared vocabulary in the tier map, with no code or
+import path changed (#403), and the server-to-framework list is empty.
+
+The shared vocabulary is now seven modules, not the four named above: `outcomes`
+and `errors` joined it in September for the consume loop, and `context` here. The
+revisit trigger applies to whatever `SHARED` in that test holds.
+
 ## Decision
 
 **Name the boundary and bring the framework-tier seams up to the protocol tier's
