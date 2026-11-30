@@ -83,6 +83,16 @@ Imported from `rakaia`:
   `(page, up_to_date)` and `check_page_size(limit)` refuses a limit below 1. These are
   the rules `StreamStore`, `JsonlStreamStore` and `DjangoStreamStore` share, so a store
   that calls them cannot disagree with those three.
+* A stream's lifecycle, for a store of your own: `decide_create(path, existing,
+  requested, *, permanent)` returns True to create, False for the same stream asked for
+  again, and raises `StreamConfigConflict` or `ExpiryNotAllowed` (`StreamConfig` is what
+  a create asks for; pass `existing=None` for an expired stream); `decide_close(...)` returns a `CloseVerdict`; `is_expired`,
+  `check_expiry_allowed` and `reported_expiry` cover TTL and absolute expiry;
+  `check_delete` and `check_protocol_delete` the two kinds of delete;
+  `is_producer_state_expired` when saved producer state counts as absent. `own_stamp`,
+  `clean_tags`, `MAX_TAG_LENGTH` and `MAX_CORRELATION_ID_LENGTH` are for a store that
+  writes one event to several streams or sizes database columns, and `outcome_order`
+  is the order every `OutcomeStore.latest` returns.
 * Reading by tag: `TaggedReads` is an optional protocol, separate from
   `StreamServerStore`, with `read_tagged(path, *tags, newest_first=False, limit=None)`
   returning the messages that carry every one of `tags` (same messages `read` returns),

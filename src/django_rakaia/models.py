@@ -226,7 +226,7 @@ class Stream(models.Model):
             return start, None
         # Read the clock only now, with the lock held: a time read before it
         # belongs to whichever writer got there first, not to this position.
-        stamped = own_stamp(watermark.last_event_ts, time.time())
+        stamped = own_stamp(watermark.last_event_ts, now=time.time())
         watermark.last_event_ts = stamped
         watermark.save(update_fields=["high", "last_event_ts"])
         return start, stamped

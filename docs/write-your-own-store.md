@@ -190,6 +190,14 @@ All of these import from `rakaia`; the signatures are in the
 | `apply_effects` | An executor supplies four writes (an upsert, a run of updates, a delete, a retire) and this runs them in the right order with `Ref` values filled in. |
 | `UpsertOutcome`, `RowAccessor`, `ApplyReport` | The types `apply_effects` takes and returns. |
 | `OnDriftPolicy` | The type of `replay(on_drift=...)`, for a wrapper that forwards it. |
+| `decide_create`, `StreamConfig` | Decide a create: a new stream, the same stream asked for again (answer with it unchanged), or `StreamConfigConflict` for a different one at the same path. Pass `None` as the existing stream when there is none or it has expired. |
+| `decide_close`, `CloseVerdict` | Decide a close, plain or producer-fenced, and whether it counts as activity for the TTL window. |
+| `is_expired`, `check_expiry_allowed`, `reported_expiry` | Whether a stream has aged out by TTL or absolute expiry; whether a permanent store may accept one; and the TTL and expiry `get` reports. |
+| `check_delete`, `check_protocol_delete` | Whether a `delete()` from Python, or a client's `DELETE`, may remove a stream. |
+| `is_producer_state_expired` | Whether saved producer state is old enough to treat as absent. |
+| `own_stamp`, `clean_tags` | The event time a store stamps, and tags cleaned and sorted. `AppendPlan.stamped` stamps and `AppendOptions` cleans tags, so only a store that writes one event to several streams calls these itself. |
+| `MAX_TAG_LENGTH`, `MAX_CORRELATION_ID_LENGTH` | How wide a column must be to hold a tag or a correlation id. |
+| `outcome_order` | The order `OutcomeStore.latest` returns outcomes in, for an outcome store of your own. |
 
 `InMemoryProjections` is a complete executor and reader built on `apply_effects`,
 and the closest thing to a worked example of one.
@@ -206,13 +214,10 @@ whose `stream_closed` is `write.close` when the item was written and
 `verdict.stream_closed` when it was not. The `ServerStoreContract` suite checks all
 of it.
 
-!!! note "The lifecycle rules are not exported yet"
-
-    A store for the protocol server also has to decide expiry, re-creating with a
-    different configuration, closing and deleting. The built-in stores take those
-    from a module that is not part of the supported surface, so a store written
-    outside this repository has to write those rules itself and let
-    `ServerStoreContract` say whether it got them right.
+A store for the protocol server also has to decide expiry, re-creating with a
+different configuration, closing and deleting. Those rules are exported too
+(`decide_create`, `decide_close`, `is_expired`, `check_delete` and the rest in the
+table above): the rules the built-in stores are built on.
 
 ### Running a suite without pytest installed
 

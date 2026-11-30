@@ -316,8 +316,12 @@ def decode_outcome(stored: str) -> Outcome | None:
         return None
 
 
-def _order(outcome: Outcome) -> tuple[bool, str, str]:
-    """Sort key shared by every backend, so `latest` returns one order."""
+def outcome_order(outcome: Outcome) -> tuple[bool, str, str]:
+    """The sort key every `OutcomeStore.latest` uses, so all backends return one
+    order: by offset, with outcomes that have none last, then by subject.
+
+    Pass it as ``sorted(outcomes, key=outcome_order)``.
+    """
     return (outcome.offset is None, outcome.offset or "", outcome.subject)
 
 
@@ -361,4 +365,4 @@ class InMemoryOutcomeStore:
         # Offsets sort as the opaque strings they are; the append-stage entries
         # have none and go last rather than being compared against one. Subject
         # breaks the remaining ties so the order does not depend on insertion.
-        return sorted(best.values(), key=_order)
+        return sorted(best.values(), key=outcome_order)

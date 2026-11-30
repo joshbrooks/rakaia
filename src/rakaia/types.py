@@ -410,7 +410,7 @@ def clean_tags(tags: Iterable[str]) -> tuple[str, ...]:
     """`tags` sorted with duplicates removed, or `ValueError` for a bad one.
 
     A tag is a non-empty string of at most `MAX_TAG_LENGTH` characters that every
-    database can store (`_storable`: no NUL, valid UTF-8). Sorting
+    database can store (no NUL, valid UTF-8). Sorting
     is what lets every store hand back the same tuple for the same set, whatever
     order the producer listed them in.
     """

@@ -5,6 +5,9 @@
 * **Note**: released as 0.13.0. `docs/whats-new.md` sections 45–47 tour waking waiting readers on
   Postgres (`RAKAIA_NOTIFY_READERS`), stamped offsets (`StampedOffsetStore`, `OffsetGone`) and
   reshaping events on the way out (`reshape_events`); the bundle pages above already name each of them.
+* **Update**: [Protocol & streams](concepts/protocol-and-streams.md) — a stream's
+  lifecycle rules exported for a store of your own: `decide_create`, `decide_close`,
+  `is_expired` and the rest, plus `outcome_order` (#404, #372).
 
 ## 2026-11-28
 
