@@ -35,6 +35,13 @@ runnable demo for each.
   stream's row twice, once more for its generation; the generation now comes from
   the first read (#400).
 
+### Documentation
+
+- **A whole store the protocol server can run on, built only from public names.**
+  The store guide's appendix now has one that passes `ServerStoreContract` and
+  `StoreContract` as printed, and a test runs it on every build, so the exported
+  rules are shown to be enough (#372).
+
 ## [0.13.0] - 2026-11-30
 
 ### Added

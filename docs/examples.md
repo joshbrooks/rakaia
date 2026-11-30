@@ -225,9 +225,11 @@ No example exercises these yet — a good place to contribute a demo:
   Every example that serves the protocol takes the default page of a thousand,
   and none holds a stream long enough for a read to stop short.
 - Writing a store or executor outside this repo: `plan_appends`, `page_of`,
-  `apply_effects` and the `rakaia.testing` suites. [Write your own
-  store](write-your-own-store.md) holds a worked store and a test runs it against
-  `StoreContract`, but no `examples/` demo does, and nothing shows a custom executor.
+  `apply_effects`, the lifecycle rules (`decide_create`, `decide_close`, …) and the
+  `rakaia.testing` suites. [Write your own store](write-your-own-store.md) holds two
+  worked stores, one the protocol server can run on, and a test runs them against
+  `StoreContract` and `ServerStoreContract`, but no `examples/` demo does, and
+  nothing shows a custom executor.
 - `RAKAIA_STORE` naming a store of your own by its import path: no example serves
   one; `tests/test_django_rakaia/test_store_by_dotted_path.py` is the only cover.
 - `SqliteExecutor` with a handler that emits a value JSON cannot hold (a `Decimal`,

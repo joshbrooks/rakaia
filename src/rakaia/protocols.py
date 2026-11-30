@@ -252,9 +252,8 @@ class StreamServerStore(WritableStore, Protocol):
     def peek(self, path: str, offset: str | None) -> list[StreamMessage]:
         """Every message after `offset`, without extending the TTL window.
 
-        What the server's long-poll asks on every tick. `read` is the wrong
-        question there: it counts as activity, so a waiter on a stream with a
-        TTL would rewrite its expiry many times a second. Raises
+        For a caller that only looks. `read` counts as activity, so a look
+        repeated while waiting would keep a stream with a TTL alive. Raises
         `StreamNotFound` if the stream is absent or expired.
         """
         ...

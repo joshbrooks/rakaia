@@ -1594,6 +1594,34 @@ $ uv run pytest tests/test_rakaia/test_reshape_events.py -q
 
 ---
 
+## 48. Write a store the protocol server can run on
+
+**The problem.** A store written outside rakaia could back `replay()` from the
+public rules, but not the protocol server: when a stream expires, when it may be
+re-created, closed or deleted, and when a producer's saved state lapses were private,
+so an outside store had to write them again and could quietly disagree with ours.
+
+Those rules are exported now, the same ones the built-in stores use:
+
+```python
+from rakaia import StreamConfig, decide_close, decide_create, is_expired
+
+if decide_create(path, existing_config_or_none, StreamConfig("application/json")):
+    ...  # a new stream: create it
+```
+
+**See it.** The store guide's appendix has a whole store built only from
+`from rakaia import …` that passes `ServerStoreContract` and `StoreContract` as
+printed; `test_the_server_store_on_the_page_passes_both_suites` runs it:
+
+```console
+$ uv run pytest tests/test_rakaia/test_write_your_own_store.py -q
+```
+
+→ Deep dive: [Write your own store](write-your-own-store.md#a-store-the-protocol-server-can-run-on)
+
+---
+
 ## Where to go next
 
 - Want the reference for handlers, upcasters and drift? → [Versioned handlers](versioned-handlers.md)

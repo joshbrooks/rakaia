@@ -50,9 +50,16 @@ def test_the_page_imports_only_the_supported_surface():
                     ), node.module
 
 
-def _run_the_contract(tmp_path: Path, store_source: str) -> subprocess.CompletedProcess:
-    (tmp_path / "my_store.py").write_text(store_source)
-    (tmp_path / "test_my_store.py").write_text(_block_with("StoreContract"))
+def _run_the_contract(
+    tmp_path: Path,
+    store_source: str,
+    *,
+    module: str = "my_store",
+    tests: str = "class TestListStore(StoreContract)",
+    report: tuple[str, ...] = (),
+) -> subprocess.CompletedProcess:
+    (tmp_path / f"{module}.py").write_text(store_source)
+    (tmp_path / f"test_{module}.py").write_text(_block_with(tests))
 
     return subprocess.run(
         # A bare pytest, as a reader has: this repo's own plugins stay out of it.
@@ -65,6 +72,7 @@ def _run_the_contract(tmp_path: Path, store_source: str) -> subprocess.Completed
             "no:cacheprovider",
             "-p",
             "no:django",
+            *report,
         ],
         cwd=tmp_path,
         capture_output=True,
@@ -81,7 +89,15 @@ def test_the_store_on_the_page_passes_the_store_contract(tmp_path):
     assert re.search(r"\b[1-9]\d* passed", done.stdout), done.stdout
 
 
-@pytest.mark.parametrize("block", ["class ListStore", "StoreContract"])
+@pytest.mark.parametrize(
+    "block",
+    [
+        "class ListStore",
+        "class TestListStore(StoreContract)",
+        "class ServerListStore",
+        "class TestServerListStore(ServerStoreContract)",
+    ],
+)
 def test_the_page_has_the_blocks_this_test_runs(block):
     _block_with(block)
 
@@ -124,3 +140,21 @@ def test_the_pages_store_does_not_fence_producers_as_the_page_says():
     store.append("s", b"1", same)
 
     assert len(store.read("s")[0]) == 2
+
+
+def test_the_server_store_on_the_page_passes_both_suites(tmp_path):
+    """#372's acceptance: a store the protocol server can run on, built only from
+    `from rakaia import …` (held there by the import test above), passes
+    `ServerStoreContract` and `StoreContract` as printed."""
+    done = _run_the_contract(
+        tmp_path,
+        _block_with("class ServerListStore"),
+        module="my_server_store",
+        tests="class TestServerListStore(ServerStoreContract)",
+        report=("-rA",),
+    )
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    # Both suites ran, not just one: each class has passing tests in the report.
+    for suite in ("TestServerListStore::", "TestServerListStoreAsAStore::"):
+        assert f"PASSED test_my_server_store.py::{suite}" in done.stdout, suite
