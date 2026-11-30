@@ -38,16 +38,19 @@ import pytest
 
 SRC = pathlib.Path(__file__).resolve().parents[2] / "src" / "rakaia"
 
-#: The event-sourcing framework: effects, registries, replay, projections. What a
-#: consumer builds on, and what would become the "projections" package.
+#: The event-sourcing framework: effects, registries, replay, projections, and
+#: delivering events to a consumer (`subscription`, `consumer`; ADR 0002's
+#: 2026-09-07 update). What a consumer builds on, and what would become the
+#: "projections" package.
 FRAMEWORK = {
     "append",
     "applying",
     "batching",
-    "context",
+    "consumer",
     "declared_tables",
     "drift",
     "effects",
+    "errors",
     "executors",
     "history",
     "order_check",
@@ -58,6 +61,7 @@ FRAMEWORK = {
     "seed",
     "source_hash",
     "sqlite_executor",
+    "subscription",
 }
 
 #: The Durable Streams protocol server: ASGI surface, wire semantics, the stores
@@ -66,7 +70,6 @@ FRAMEWORK = {
 PROTOCOL_SERVER = {
     "_asgi",
     "append_decision",
-    "consumer",
     "jsonl_outcomes",
     "jsonl_store",
     "live_read",
@@ -79,7 +82,6 @@ PROTOCOL_SERVER = {
     "stamped_offsets",
     "store",
     "stream_rules",
-    "subscription",
 }
 
 #: Shared vocabulary both tiers are allowed to import: the types on the wire and
@@ -87,10 +89,12 @@ PROTOCOL_SERVER = {
 #: format rules (`json_mode`, `offsets`) both tiers must agree on. ADR 0002 calls
 #: these out as the reason the tiers "genuinely share types today" — they are the
 #: substance of the split question, so a change here is the thing to look at.
-SHARED = {"types", "protocols", "json_mode", "offsets", "outcomes", "errors"}
-# `errors` is shared for the same reason `outcomes` is: the framework tier
-# raises the exceptions and the consume loop, in the server tier, reads the
-# code off one to record it. Neither tier owns the vocabulary.
+SHARED = {"types", "protocols", "json_mode", "offsets", "outcomes", "context"}
+# `outcomes` is the record of what a consumer did with each event; both tiers
+# write and read it.
+# `context` is the event envelope's ambient half (provenance, correlation id,
+# tags): every store's append rules apply it, and an app sets it, so it belongs
+# to the log both tiers share rather than to the framework.
 
 #: Deliberate, documented crossings. Keep this empty if you can; every entry is a
 #: thing a package split would have to resolve, so the list is the running cost
@@ -106,13 +110,7 @@ ALLOWED_CROSSINGS = {
 }
 
 #: The same, for the protocol server importing the framework.
-ALLOWED_SERVER_TO_FRAMEWORK = {
-    # The append rules build each event's envelope (tags, correlation id, and
-    # the provenance set for the current request), and that code lives in the
-    # framework's `context`. The envelope belongs to the log both halves share,
-    # so #403 moves it out and deletes this entry.
-    ("append_decision", "context"),
-}
+ALLOWED_SERVER_TO_FRAMEWORK: set[tuple[str, str]] = set()
 
 DJANGO_SRC = SRC.parent / "django_rakaia"
 
@@ -129,9 +127,6 @@ DJANGO_SERVER_IMPORTS = {
     ("store", "store"): "`RAKAIA_STORE = 'memory'` builds the in-memory store",
     ("store", "jsonl_store"): "`RAKAIA_STORE = 'jsonl'` builds the file store",
     ("integration", "protocol_server"): "mounts the protocol server in Django",
-    ("subscription", "subscription"): "keeps a cursor for the server-tier `poll`",
-    ("consumer", "subscription"): "runs the server-tier consume loop",
-    ("consumer", "consumer"): "subclasses the server-tier `Consumer`",
 }
 
 
@@ -245,8 +240,8 @@ def test_a_framework_module_does_not_import_the_protocol_server(module: str) -> 
 def test_the_shared_vocabulary_depends_on_neither_tier() -> None:
     """What both halves import cannot import either half back.
 
-    `types`, `protocols`, `json_mode` and `offsets` are the whole of what a split
-    would have to duplicate, move, or extract into a third package. Keeping them
+    The modules in SHARED are the whole of what a split would have to
+    duplicate, move, or extract into a third package. Keeping them
     dependency-free in both directions is what makes that a real option; a shared
     module that reached into either tier would quietly make the two inseparable.
     """
