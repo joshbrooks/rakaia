@@ -1,5 +1,11 @@
 # Directory Update Log
 
+## 2026-11-30
+
+* **Note**: released as 0.13.0. `docs/whats-new.md` sections 45–47 tour waking waiting readers on
+  Postgres (`RAKAIA_NOTIFY_READERS`), stamped offsets (`StampedOffsetStore`, `OffsetGone`) and
+  reshaping events on the way out (`reshape_events`); the bundle pages above already name each of them.
+
 ## 2026-11-28
 
 * **Update**: [Protocol & streams](concepts/protocol-and-streams.md) —

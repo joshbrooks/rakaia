@@ -9,6 +9,8 @@ runnable demo for each.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-11-30
+
 ### Added
 
 - **Waiting readers on Postgres wake when a stream changes instead of polling.** With
