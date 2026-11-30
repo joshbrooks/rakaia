@@ -71,13 +71,15 @@ class StampedOffsetStore:
 
     # -- the stamp ------------------------------------------------------------
 
-    def _prefix(self, path: str) -> str:
+    def _prefix(self, path: str, generation: str | None = None) -> str:
         """``<generation>.<app stamp>`` for `path`; raises if it is absent.
 
-        The generation is looked up first, so the app's stamp is never asked
-        for a stream that does not exist.
+        Pass `generation` when it is already in hand (a `Stream` just read) to
+        save looking it up again. Otherwise it is looked up first, so the app's
+        stamp is never asked for a stream that does not exist.
         """
-        generation = self._generation(path)
+        if not generation:
+            generation = self._generation(path)
         if generation is None:
             raise StreamNotFound(f"Stream not found: {path}")
         if "_" in generation or not is_syntactically_valid(generation):
@@ -141,9 +143,8 @@ class StampedOffsetStore:
         stream = self.store.get(path)
         if stream is None:
             return None
-        return replace(
-            stream, current_offset=self._out(self._prefix(path), stream.current_offset)
-        )
+        prefix = self._prefix(path, stream.generation)
+        return replace(stream, current_offset=self._out(prefix, stream.current_offset))
 
     def get_current_offset(self, path: str) -> str | None:
         stream = self.get(path)

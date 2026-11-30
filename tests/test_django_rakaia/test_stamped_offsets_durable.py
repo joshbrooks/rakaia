@@ -66,3 +66,28 @@ async def test_wrapped_through_get_asgi_app_the_access_check_still_applies() -> 
             created = await client.put("/s", headers=JSON)
 
     assert created.status_code == 403
+
+
+def test_a_look_at_the_stream_reads_its_row_once() -> None:
+    """What a waiting live reader's keep-alive costs: one stream row, one head.
+
+    The generation the stamp needs is on the row the lookup already read, so
+    asking for it again would be a second query per waiting device per wait.
+    """
+    import re
+
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    inner = DjangoStreamStore()
+    inner.create("/s", content_type="application/json")
+    stamped = StampedOffsetStore(inner, stamp=lambda _: "t1")
+
+    with CaptureQueriesContext(connection) as ctx:
+        stream = stamped.get("/s")
+
+    tables = [re.findall(r'"(rakaia_\w+)"', q["sql"])[:1] for q in ctx.captured_queries]
+    assert stream is not None
+    assert stream.current_offset.startswith(f"{inner.get_generation('/s')}.t1_")
+    assert tables.count(["rakaia_stream"]) == 1
+    assert tables.count(["rakaia_streamoffsetwatermark"]) == 1
