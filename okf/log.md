@@ -2,6 +2,10 @@
 
 ## 2026-11-30
 
+* **Note**: released as 0.13.1. `docs/whats-new.md` section 48 shows a whole protocol-server store
+  built from public names; the lifecycle rules it uses (`decide_create`, `decide_close`,
+  `is_expired` and the rest) are named in the update below. Also in it: a server that skips
+  `RAKAIA_AUTHORIZE` refuses to start (#401), and one stream read less per stamped keep-alive (#400).
 * **Note**: released as 0.13.0. `docs/whats-new.md` sections 45–47 tour waking waiting readers on
   Postgres (`RAKAIA_NOTIFY_READERS`), stamped offsets (`StampedOffsetStore`, `OffsetGone`) and
   reshaping events on the way out (`reshape_events`); the bundle pages above already name each of them.
