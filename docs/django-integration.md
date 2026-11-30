@@ -438,8 +438,9 @@ app = get_asgi_app(store=StampedOffsetStore(get_store(), stamp=restore_stamp))
 ```
 
 Build it with `get_asgi_app`, not `create_app`: only `get_asgi_app` applies
-`RAKAIA_AUTHORIZE` and the other settings below, so a bare `create_app` serves every
-stream to anyone.
+`RAKAIA_AUTHORIZE` and the other settings below. In a project that sets
+`RAKAIA_AUTHORIZE`, a bare `create_app` (or `get_asgi_app` given its own `options`
+with no access check) refuses to start rather than serve every stream to anyone.
 
 Every offset then reads `<generation>.<stamp>_<position>`. An offset under another
 generation or stamp, or past the end of the stream, is answered `410 Gone`, and the

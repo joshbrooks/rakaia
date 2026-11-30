@@ -37,6 +37,14 @@ class DjangoRakaiaConfig(AppConfig):
         # consumers (they are in `[project.optional-dependencies]`).
         self._wire_sse_signals()
 
+        # A project with an access check must not be able to build a server
+        # that skips it. Only then is the protocol server imported, so a
+        # projections-only project still loads none of it.
+        if getattr(settings, "RAKAIA_AUTHORIZE", None) is not None:
+            from rakaia.protocol_server import require_authorize
+
+            require_authorize()
+
     def _wire_sse_signals(self) -> None:
         """Import the Channels SSE signal handlers unless opted out / absent.
 
