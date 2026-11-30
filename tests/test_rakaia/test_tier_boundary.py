@@ -1,4 +1,4 @@
-"""The framework tier does not depend on the protocol-server tier.
+"""The framework and the protocol server do not depend on each other.
 
 ADR 0002 records that rakaia is two products in one package — the event-sourcing
 framework people build on, and the Durable Streams protocol server — and chose
@@ -22,6 +22,9 @@ as the in-memory `StreamStore`, so pyright rejected the durable store, which is
 the one case the parameter exists for (a meta-stream surviving a process
 restart). Nothing in the suite could see it, because every in-repo caller passes
 the in-memory store.
+
+The rule runs both ways, each with its own list of documented exceptions, because
+the README promises either half can be used without the other.
 """
 
 from __future__ import annotations
@@ -98,6 +101,15 @@ ALLOWED_CROSSINGS = {
     # the rest of its imports are still checked — an exemption is per crossing,
     # not per module, or a module could escape the rule by being listed here.
     ("seed", "store"),
+}
+
+#: The same, for the protocol server importing the framework.
+ALLOWED_SERVER_TO_FRAMEWORK = {
+    # The append rules build each event's envelope (tags, correlation id, and
+    # the provenance set for the current request), and that code lives in the
+    # framework's `context`. The envelope belongs to the log both halves share,
+    # so #403 moves it out and deletes this entry.
+    ("append_decision", "context"),
 }
 
 
@@ -188,9 +200,8 @@ def test_the_tier_sets_do_not_overlap() -> None:
 def test_a_framework_module_does_not_import_the_protocol_server(module: str) -> None:
     """The boundary, in the direction that matters.
 
-    The framework must not know how the protocol server stores anything. The
-    reverse *is* allowed and is not checked: the server legitimately builds on
-    framework types, which is why this is a one-way rule rather than a partition.
+    The framework must not know how the protocol server stores anything; the
+    test below holds the server to the same rule in the other direction.
     """
     crossings = {
         imported
@@ -224,3 +235,52 @@ def test_the_shared_vocabulary_depends_on_neither_tier() -> None:
             f"{sorted(reached)}. Shared code that depends on a tier is not "
             "shared — it is that tier's code with a misleading home."
         )
+
+
+@pytest.mark.parametrize("module", sorted(PROTOCOL_SERVER))
+def test_a_protocol_server_module_does_not_import_the_framework(module: str) -> None:
+    """The boundary in the other direction.
+
+    The server serves streams; it must not need handlers, effects or replay to
+    do it. Anything both halves need belongs in the shared vocabulary.
+    """
+    crossings = {
+        imported
+        for imported in _internal_imports(module)
+        if imported in FRAMEWORK
+        and (module, imported) not in ALLOWED_SERVER_TO_FRAMEWORK
+    }
+
+    assert not crossings, (
+        f"`rakaia.{module}` (protocol server) imports "
+        f"{sorted(f'rakaia.{c}' for c in crossings)} (framework). If both halves "
+        "need it, move it into the shared vocabulary (SHARED). If the crossing is "
+        "genuinely intended, add it to ALLOWED_SERVER_TO_FRAMEWORK with the reason."
+    )
+
+
+@pytest.mark.parametrize(
+    ("allowed", "source_tier", "target_tier"),
+    [
+        (ALLOWED_CROSSINGS, FRAMEWORK, PROTOCOL_SERVER),
+        (ALLOWED_SERVER_TO_FRAMEWORK, PROTOCOL_SERVER, FRAMEWORK),
+    ],
+    ids=["framework-to-server", "server-to-framework"],
+)
+def test_every_allowed_crossing_is_still_made(
+    allowed: set[tuple[str, str]], source_tier: set[str], target_tier: set[str]
+) -> None:
+    """An exception outlives its import only by mistake, so a stale one fails.
+
+    Without this, the import an entry excuses can be removed and the entry left
+    behind, ready to excuse the next crossing between the same two modules.
+    """
+    stale = {
+        (module, imported)
+        for module, imported in allowed
+        if module not in source_tier
+        or imported not in target_tier
+        or imported not in _internal_imports(module)
+    }
+
+    assert not stale, f"no longer crossed, delete from the allowlist: {sorted(stale)}"
