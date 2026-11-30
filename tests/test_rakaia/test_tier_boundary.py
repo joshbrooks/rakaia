@@ -24,7 +24,9 @@ restart). Nothing in the suite could see it, because every in-repo caller passes
 the in-memory store.
 
 The rule runs both ways, each with its own list of documented exceptions, because
-the README promises either half can be used without the other.
+the README promises either half can be used without the other. `django_rakaia` is
+held to the same line: a Django module may import the protocol server only if it
+is listed in `DJANGO_SERVER_IMPORTS`, and `rakaia` never imports `django_rakaia`.
 """
 
 from __future__ import annotations
@@ -110,6 +112,26 @@ ALLOWED_SERVER_TO_FRAMEWORK = {
     # framework's `context`. The envelope belongs to the log both halves share,
     # so #403 moves it out and deletes this entry.
     ("append_decision", "context"),
+}
+
+DJANGO_SRC = SRC.parent / "django_rakaia"
+
+#: Each `django_rakaia` module that imports a `rakaia` protocol-server module, and
+#: why. Per crossing, like `ALLOWED_CROSSINGS`, so a listed module cannot quietly
+#: pick up a second one. Imports between Django modules are not followed:
+#: `models` is the database-backed log and nearly every Django module imports it,
+#: so a transitive rule would only restate that.
+DJANGO_SERVER_IMPORTS = {
+    ("models", "append_decision"): "stamps event time with `own_stamp`",
+    ("django_store", "append_decision"): "decides appends like every store",
+    ("django_store", "read_decision"): "cuts read pages like every store",
+    ("django_store", "stream_rules"): "decides expiry, close and delete",
+    ("store", "store"): "`RAKAIA_STORE = 'memory'` builds the in-memory store",
+    ("store", "jsonl_store"): "`RAKAIA_STORE = 'jsonl'` builds the file store",
+    ("integration", "protocol_server"): "mounts the protocol server in Django",
+    ("subscription", "subscription"): "keeps a cursor for the server-tier `poll`",
+    ("consumer", "subscription"): "runs the server-tier consume loop",
+    ("consumer", "consumer"): "subclasses the server-tier `Consumer`",
 }
 
 
@@ -284,3 +306,144 @@ def test_every_allowed_crossing_is_still_made(
     }
 
     assert not stale, f"no longer crossed, delete from the allowlist: {sorted(stale)}"
+
+
+def _exports() -> dict[str, str]:
+    """`rakaia._EXPORTS`, read from the source so the test imports nothing."""
+    tree = ast.parse((SRC / "__init__.py").read_text())
+    for node in tree.body:
+        if (
+            isinstance(node, ast.AnnAssign)
+            and getattr(node.target, "id", "") == "_EXPORTS"
+        ):
+            exports = ast.literal_eval(node.value)
+            exports["app"] = "rakaia.protocol_server"  # built by `__getattr__`
+            return exports
+    raise AssertionError("rakaia/__init__.py no longer defines _EXPORTS")
+
+
+def _rakaia_imports_in(source: str) -> set[str]:
+    """The `rakaia` modules a module outside the package imports.
+
+    `from rakaia import StreamStore` names a public name, not a module, so it is
+    resolved through `_EXPORTS` to the module that defines it; a name that is not
+    exported is a submodule (`from rakaia import stream_rules`). After a bare
+    `import rakaia` (or `as r`), an attribute such as `rakaia.StreamStore` is
+    resolved the same way.
+    Dynamic imports (`importlib`) are not seen.
+    """
+    exports = _exports()
+    found: set[str] = set()
+    tree = ast.parse(source)
+    # `import rakaia [as r]` binds the package, and so does `import rakaia.store`
+    # without `as` (it binds `rakaia`); those are the only two ways.
+    package_names = {
+        alias.asname or "rakaia"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        for alias in node.names
+        if alias.name == "rakaia"
+        or (alias.asname is None and alias.name.startswith("rakaia."))
+    }
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in package_names
+        ):
+            found.add(exports.get(node.attr, f"rakaia.{node.attr}").split(".")[1])
+        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            if node.module == "rakaia":
+                for alias in node.names:
+                    found.add(
+                        exports.get(alias.name, f"rakaia.{alias.name}").split(".")[1]
+                    )
+            elif node.module.startswith("rakaia."):
+                found.add(node.module.split(".")[1])
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.startswith("rakaia."):
+                    found.add(alias.name.split(".")[1])
+    return found
+
+
+def _django_modules() -> dict[str, pathlib.Path]:
+    return {
+        ".".join(path.relative_to(DJANGO_SRC).with_suffix("").parts): path
+        for path in sorted(DJANGO_SRC.rglob("*.py"))
+        if "migrations" not in path.parts
+    }
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("from rakaia import StreamStore", "store"),
+        ("from rakaia import stream_rules", "stream_rules"),
+        ("from rakaia import app", "protocol_server"),
+        ("from rakaia.store import StreamStore", "store"),
+        ("import rakaia.store", "store"),
+        ("if TYPE_CHECKING:\n    from rakaia.store import StreamStore", "store"),
+        ("import rakaia\nrakaia.StreamStore", "store"),
+        ("import rakaia as r\nr.create_app()", "protocol_server"),
+        ("import rakaia.types\nrakaia.create_app()", "protocol_server"),
+    ],
+)
+def test_the_django_reader_resolves_public_names(source: str, expected: str) -> None:
+    """Django imports public names from the package root, so they must resolve.
+
+    Read as module names, `StreamStore` and `create_app` would match no tier and
+    the crossings they make would pass unseen.
+    """
+    assert expected in _rakaia_imports_in(source)
+
+
+@pytest.mark.parametrize("module", sorted(_django_modules()))
+def test_a_django_module_imports_the_protocol_server_only_if_listed(
+    module: str,
+) -> None:
+    reached = {
+        imported
+        for imported in _rakaia_imports_in(_django_modules()[module].read_text())
+        if imported in PROTOCOL_SERVER
+        and (module, imported) not in DJANGO_SERVER_IMPORTS
+    }
+
+    assert not reached, (
+        f"`django_rakaia.{module}` imports {sorted(f'rakaia.{m}' for m in reached)} "
+        "(protocol server). Import the protocol it needs from `rakaia.protocols`, "
+        "or add the pair to DJANGO_SERVER_IMPORTS with the reason."
+    )
+
+
+def test_every_listed_django_import_is_still_made() -> None:
+    modules = _django_modules()
+    stale = {
+        (module, imported)
+        for module, imported in DJANGO_SERVER_IMPORTS
+        if module not in modules
+        or imported not in PROTOCOL_SERVER
+        or imported not in _rakaia_imports_in(modules[module].read_text())
+    }
+
+    assert not stale, f"delete from DJANGO_SERVER_IMPORTS: {sorted(stale)}"
+
+
+def test_rakaia_never_imports_django_rakaia() -> None:
+    """The core package has no dependencies, so it cannot know Django exists."""
+    offenders = set()
+    for path in SRC.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            names = (
+                [alias.name for alias in node.names]
+                if isinstance(node, ast.Import)
+                else [node.module or ""]
+                if isinstance(node, ast.ImportFrom) and node.level == 0
+                else []
+            )
+            if any(
+                n == "django_rakaia" or n.startswith("django_rakaia.") for n in names
+            ):
+                offenders.add(str(path.relative_to(SRC)))
+
+    assert not offenders, f"rakaia imports django_rakaia in {sorted(offenders)}"
