@@ -38,15 +38,19 @@ import pytest
 
 SRC = pathlib.Path(__file__).resolve().parents[2] / "src" / "rakaia"
 
-#: The event-sourcing framework: effects, registries, replay, projections. What a
-#: consumer builds on, and what would become the "projections" package.
+#: The event-sourcing framework: effects, registries, replay, projections, and
+#: delivering events to a consumer (`subscription`, `consumer`; ADR 0002's
+#: 2026-09-07 update). What a consumer builds on, and what would become the
+#: "projections" package.
 FRAMEWORK = {
     "append",
     "applying",
     "batching",
+    "consumer",
     "declared_tables",
     "drift",
     "effects",
+    "errors",
     "executors",
     "history",
     "order_check",
@@ -57,6 +61,7 @@ FRAMEWORK = {
     "seed",
     "source_hash",
     "sqlite_executor",
+    "subscription",
 }
 
 #: The Durable Streams protocol server: ASGI surface, wire semantics, the stores
@@ -65,7 +70,6 @@ FRAMEWORK = {
 PROTOCOL_SERVER = {
     "_asgi",
     "append_decision",
-    "consumer",
     "jsonl_outcomes",
     "jsonl_store",
     "live_read",
@@ -78,7 +82,6 @@ PROTOCOL_SERVER = {
     "stamped_offsets",
     "store",
     "stream_rules",
-    "subscription",
 }
 
 #: Shared vocabulary both tiers are allowed to import: the types on the wire and
@@ -86,12 +89,9 @@ PROTOCOL_SERVER = {
 #: format rules (`json_mode`, `offsets`) both tiers must agree on. ADR 0002 calls
 #: these out as the reason the tiers "genuinely share types today" — they are the
 #: substance of the split question, so a change here is the thing to look at.
-SHARED = {"types", "protocols", "json_mode", "offsets", "outcomes", "errors", "context"}
+SHARED = {"types", "protocols", "json_mode", "offsets", "outcomes", "context"}
 # `outcomes` is the record of what a consumer did with each event; both tiers
 # write and read it.
-# `errors` is shared for the same reason `outcomes` is: the framework tier
-# raises the exceptions and the consume loop, in the server tier, reads the
-# code off one to record it. Neither tier owns the vocabulary.
 # `context` is the event envelope's ambient half (provenance, correlation id,
 # tags): every store's append rules apply it, and an app sets it, so it belongs
 # to the log both tiers share rather than to the framework.
@@ -127,9 +127,6 @@ DJANGO_SERVER_IMPORTS = {
     ("store", "store"): "`RAKAIA_STORE = 'memory'` builds the in-memory store",
     ("store", "jsonl_store"): "`RAKAIA_STORE = 'jsonl'` builds the file store",
     ("integration", "protocol_server"): "mounts the protocol server in Django",
-    ("subscription", "subscription"): "keeps a cursor for the server-tier `poll`",
-    ("consumer", "subscription"): "runs the server-tier consume loop",
-    ("consumer", "consumer"): "subclasses the server-tier `Consumer`",
 }
 
 
