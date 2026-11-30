@@ -484,6 +484,22 @@ async def _denied_by_hook(
     return 403, b"Forbidden"
 
 
+_authorize_required = False
+"""Set by `require_authorize`; `create_app` then refuses to build without a check."""
+
+
+def require_authorize() -> None:
+    """Make `create_app` refuse to build a server that has no access check.
+
+    `django_rakaia` calls this at startup when the project sets `RAKAIA_AUTHORIZE`.
+    `create_app` reads no Django settings, so without it a server built that way
+    in such a project would answer every request unchecked. A server that should
+    allow everything says so with ``ServerOptions(authorize=lambda scope, action: None)``.
+    """
+    global _authorize_required
+    _authorize_required = True
+
+
 def create_app(
     store: StreamServerStore | None = None,
     options: ServerOptions | None = None,
@@ -501,6 +517,14 @@ def create_app(
     """
     actual_store = store or StreamStore()
     opts = options or ServerOptions()
+    if _authorize_required and opts.authorize is None:
+        raise RuntimeError(
+            "This project sets RAKAIA_AUTHORIZE, but this server was built without "
+            "an access check, so it would answer every request. Build it with "
+            "django_rakaia.get_asgi_app(), which applies the project's RAKAIA_* "
+            "settings, or pass ServerOptions(authorize=...) yourself; one that "
+            "allows everything is authorize=lambda scope, action: None."
+        )
     injected_faults: dict[str, InjectedFault] = {}
 
     async def app(scope: Scope, receive: Receive, send: Send) -> None:

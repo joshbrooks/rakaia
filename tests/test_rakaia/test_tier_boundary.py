@@ -127,6 +127,7 @@ DJANGO_SERVER_IMPORTS = {
     ("store", "store"): "`RAKAIA_STORE = 'memory'` builds the in-memory store",
     ("store", "jsonl_store"): "`RAKAIA_STORE = 'jsonl'` builds the file store",
     ("integration", "protocol_server"): "mounts the protocol server in Django",
+    ("apps", "protocol_server"): "makes the access check required when one is set",
 }
 
 
