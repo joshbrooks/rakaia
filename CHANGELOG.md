@@ -9,6 +9,20 @@ runnable demo for each.
 
 ## [Unreleased]
 
+### Changed
+
+- **A Django project with an access check can no longer start a server that skips
+  it.** When `RAKAIA_AUTHORIZE` is set, building the streams server with plain
+  `rakaia.create_app`, or with `get_asgi_app` given its own `options` and no
+  `authorize`, now raises `RuntimeError` at startup naming the fix. Before, such a
+  server answered every request unchecked, so a deny-all check still let writes
+  through. A server that should allow everything says so with
+  `ServerOptions(authorize=lambda scope, action: None)` (see `UPGRADING.md`) (#401).
+- **A waiting live connection costs one database read less on each look when offsets
+  are stamped.** With `StampedOffsetStore` over the Django store, each look read the
+  stream's row twice, once more for its generation; the generation now comes from
+  the first read (#400).
+
 ## [0.13.0] - 2026-11-30
 
 ### Added

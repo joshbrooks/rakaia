@@ -17,6 +17,23 @@ ones you are crossing.
 
 # Unreleased
 
+## A server that skips the project's access check now refuses to start
+
+If your Django settings set `RAKAIA_AUTHORIZE` and you build the streams server with
+`rakaia.create_app(...)`, or call `get_asgi_app(options=ServerOptions(...))` without
+an `authorize`, startup now raises `RuntimeError`. That server was serving every
+request unchecked: `create_app` reads no Django settings, and passing `options` to
+`get_asgi_app` replaces all of them.
+
+Build it with `get_asgi_app()` (optionally with `store=` or `reshape_events=`), which
+applies `RAKAIA_AUTHORIZE` and the other `RAKAIA_*` settings. If you pass your own
+`options`, include `authorize=`. A server that really should allow every request
+passes `authorize=lambda scope, action: None` (#401).
+
+---
+
+# 0.13.0
+
 ## An idle live connection no longer keeps a stream's TTL alive
 
 A stream created with `Stream-TTL` used to have its window extended every few
