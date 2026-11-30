@@ -9,6 +9,8 @@ runnable demo for each.
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-11-30
+
 ### Added
 
 - **Every rule a store author needs is exported.** A stream's lifecycle rules — when

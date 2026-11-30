@@ -15,7 +15,7 @@ ones you are crossing.
 
 ---
 
-# Unreleased
+# 0.13.1
 
 ## A server that skips the project's access check now refuses to start
 
