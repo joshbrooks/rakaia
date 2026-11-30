@@ -29,6 +29,7 @@ from .types import (
     ProducerState,
     ProducerStreamClosed,
     ProducerValidationResult,
+    StreamConfigConflict,
 )
 
 _log = logging.getLogger("rakaia.stream_rules")
@@ -112,6 +113,38 @@ def same_config(
         and requested.ttl_seconds == ttl
         and requested.expires_at == expires
         and requested.closed == existing.closed
+    )
+
+
+def decide_create(
+    path: str,
+    existing: StreamConfig | None,
+    requested: StreamConfig,
+    *,
+    permanent: bool = False,
+) -> bool:
+    """Whether to create `path`: True for a new stream, False when `existing` is
+    the same stream asked for again, which a store answers with it unchanged.
+
+    `existing` is the stream at `path` as the store sees it now: None when there
+    is none *or it has expired* (`is_expired`), so an expired path is created
+    afresh rather than compared.
+
+    Raises `ExpiryNotAllowed` when a permanent store is asked for an expiry, even
+    on a re-create, and `StreamConfigConflict` when `existing` was created with a
+    different configuration. Ask before writing anything; a store whose locking
+    itself writes (a lock file, a folder) calls `check_expiry_allowed` before
+    taking the lock, so a refused create leaves nothing behind.
+    """
+    check_expiry_allowed(
+        path, requested.ttl_seconds, requested.expires_at, permanent=permanent
+    )
+    if existing is None:
+        return True
+    if same_config(existing, requested, permanent=permanent):
+        return False
+    raise StreamConfigConflict(
+        f"Stream already exists with different configuration: {path}"
     )
 
 

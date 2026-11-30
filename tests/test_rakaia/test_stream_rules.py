@@ -16,6 +16,7 @@ from rakaia.stream_rules import (
     check_expiry_allowed,
     check_protocol_delete,
     decide_close,
+    decide_create,
     is_expired,
     reported_expiry,
     same_config,
@@ -29,6 +30,7 @@ from rakaia.types import (
     ProducerSequenceGap,
     ProducerState,
     ProducerStreamClosed,
+    StreamConfigConflict,
 )
 
 NOW = 2_000_000_000.0
@@ -95,6 +97,28 @@ class TestCreate:
         existing = StreamConfig(None, 60, "2099-01-01T00:00:00Z")
         assert same_config(existing, StreamConfig(), permanent=True)
         assert not same_config(existing, StreamConfig())
+
+    def test_decide_create_creates_an_absent_stream(self):
+        assert decide_create("s", None, StreamConfig("application/json"))
+
+    def test_decide_create_answers_a_repeat_with_the_existing_stream(self):
+        existing = StreamConfig("application/json", 60)
+        assert not decide_create("s", existing, StreamConfig("application/json", 60))
+
+    def test_decide_create_refuses_a_different_stream_at_the_same_path(self):
+        with pytest.raises(StreamConfigConflict):
+            decide_create(
+                "s", StreamConfig("application/json"), StreamConfig("text/plain")
+            )
+
+    def test_decide_create_refuses_an_expiry_on_a_permanent_store_even_on_a_repeat(
+        self,
+    ):
+        existing = StreamConfig(None, 60)
+        with pytest.raises(ExpiryNotAllowed):
+            decide_create("s", existing, StreamConfig(None, 60), permanent=True)
+        with pytest.raises(ExpiryNotAllowed):
+            decide_create("s", None, StreamConfig(None, 60), permanent=True)
 
     def test_a_permanent_store_reports_no_expiry(self):
         assert reported_expiry(60, "x", permanent=True) == (None, None)

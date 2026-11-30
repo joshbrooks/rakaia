@@ -88,7 +88,6 @@ from .types import (
     ProducerState,
     ProducerValidationResult,
     Stream,
-    StreamConfigConflict,
     StreamMessage,
     StreamNotFound,
 )
@@ -737,6 +736,9 @@ class JsonlStreamStore:
         initial_data: bytes | None = None,
         closed: bool = False,
     ) -> Stream:
+        # Before the lock, which makes the stream's folder: a refused expiry
+        # must not leave one behind for `list_paths` to report. `decide_create`
+        # checks it again, harmlessly.
         stream_rules.check_expiry_allowed(
             path, ttl_seconds, expires_at, permanent=self.permanent
         )
@@ -747,23 +749,23 @@ class JsonlStreamStore:
             if existing is not None and self._is_expired(existing):
                 self._delete_files(path, keep_directory=True)
                 existing = None
-            if existing is not None:
-                if stream_rules.same_config(
-                    stream_rules.StreamConfig(
-                        existing.content_type,
-                        existing.ttl_seconds,
-                        existing.expires_at,
-                        existing.closed,
-                    ),
-                    stream_rules.StreamConfig(
-                        content_type, ttl_seconds, expires_at, closed
-                    ),
-                    permanent=self.permanent,
-                ):
-                    return self._as_stream(path, existing)
-                raise StreamConfigConflict(
-                    f"Stream already exists with different configuration: {path}"
-                )
+            if not stream_rules.decide_create(
+                path,
+                None
+                if existing is None
+                else stream_rules.StreamConfig(
+                    existing.content_type,
+                    existing.ttl_seconds,
+                    existing.expires_at,
+                    existing.closed,
+                ),
+                stream_rules.StreamConfig(
+                    content_type, ttl_seconds, expires_at, closed
+                ),
+                permanent=self.permanent,
+            ):
+                assert existing is not None
+                return self._as_stream(path, existing)
 
             now = time.time()
             meta = _Meta(
@@ -971,7 +973,7 @@ class JsonlStreamStore:
         for pid in [
             pid
             for pid, state in meta.producers.items()
-            if is_producer_state_expired(state, now)
+            if is_producer_state_expired(state, now=now)
         ]:
             del meta.producers[pid]
         return meta.producers.get(producer_id)

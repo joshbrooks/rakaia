@@ -907,6 +907,17 @@ class ServerStoreContract:
         time.sleep(0.6)
         assert store.get("s") is not None, "the second close did not touch"
 
+    def test_an_expired_stream_can_be_created_again_differently(self, store):
+        """An expired stream is absent: creating its path again with another
+        configuration makes a new stream rather than a conflict (#404)."""
+        import time
+
+        store.create("s", content_type="text/plain", ttl_seconds=0)
+        time.sleep(0.01)
+        stream = store.create("s", content_type="application/json")
+        assert stream.content_type.startswith("application/json")
+        assert stream.ttl_seconds is None
+
     # =========================================================================
     # Permanent streams
     # =========================================================================
@@ -922,6 +933,10 @@ class ServerStoreContract:
         with pytest.raises(ExpiryNotAllowed):
             store.create("t", expires_at="2099-01-01T00:00:00Z")
         assert store.get("s") is None and store.get("t") is None
+        # A refused create leaves nothing behind that a store lists (#404).
+        list_paths = getattr(store, "list_paths", None)
+        if list_paths is not None:
+            assert list(list_paths()) == []
 
     def test_a_stream_given_an_expiry_earlier_never_expires(self, store):
         import time
