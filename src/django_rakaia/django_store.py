@@ -1007,6 +1007,7 @@ class DjangoStreamStore:
             last_activity_at=row.last_activity_at,
             closed=row.closed,
             closed_by=row.closed_by,
+            generation=row.generation,
         )
 
     def has(self, path: str) -> bool:

@@ -343,3 +343,25 @@ def test_the_longest_stamp_allowed_leaves_room_for_every_stores_own_offset() -> 
         stream = store.get("/s")
         assert stream is not None
         assert len(stream.current_offset) < 256
+
+
+class _StoreThatLeavesGenerationBlank(StreamStore):
+    """A store whose `get` does not fill `Stream.generation`, as a custom store
+    may not, and as the file store does for a stream written before stamps."""
+
+    def get(self, path: str) -> Any:
+        from dataclasses import replace
+
+        stream = super().get(path)
+        return None if stream is None else replace(stream, generation="")
+
+
+def test_a_store_that_leaves_the_generation_blank_is_still_stamped() -> None:
+    inner = _StoreThatLeavesGenerationBlank()
+    inner.create("/s", content_type="application/json")
+    stamped = StampedOffsetStore(inner, stamp=lambda _: "app1")
+
+    stream = stamped.get("/s")
+
+    assert stream is not None
+    assert stream.current_offset.startswith(f"{inner.get_generation('/s')}.app1_")
