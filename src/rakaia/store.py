@@ -36,7 +36,6 @@ from .types import (
     ProducerAccepted,
     ProducerValidationResult,
     Stream,
-    StreamConfigConflict,
     StreamMessage,
     StreamNotFound,
 )
@@ -135,27 +134,22 @@ class StreamStore:
         Raises:
             StreamConfigConflict: If stream exists with different config.
         """
-        stream_rules.check_expiry_allowed(
-            path, ttl_seconds, expires_at, permanent=self.permanent
-        )
         existing = self._get_if_not_expired(path)
-        if existing is not None:
-            if stream_rules.same_config(
-                stream_rules.StreamConfig(
-                    existing.content_type,
-                    existing.ttl_seconds,
-                    existing.expires_at,
-                    existing.closed,
-                ),
-                stream_rules.StreamConfig(
-                    content_type, ttl_seconds, expires_at, closed
-                ),
-                permanent=self.permanent,
-            ):
-                return existing
-            raise StreamConfigConflict(
-                f"Stream already exists with different configuration: {path}"
-            )
+        if not stream_rules.decide_create(
+            path,
+            None
+            if existing is None
+            else stream_rules.StreamConfig(
+                existing.content_type,
+                existing.ttl_seconds,
+                existing.expires_at,
+                existing.closed,
+            ),
+            stream_rules.StreamConfig(content_type, ttl_seconds, expires_at, closed),
+            permanent=self.permanent,
+        ):
+            assert existing is not None
+            return existing
 
         now = time.time()
         # Recreating a path resumes the read_seq (offset generation) above the
@@ -509,7 +503,7 @@ class StreamStore:
         expired = [
             pid
             for pid, state in stream.producers.items()
-            if is_producer_state_expired(state, now)
+            if is_producer_state_expired(state, now=now)
         ]
         for pid in expired:
             del stream.producers[pid]

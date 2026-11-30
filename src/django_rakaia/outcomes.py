@@ -69,7 +69,7 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-from rakaia.outcomes import Outcome, _order, decode_outcome, encode_outcome
+from rakaia.outcomes import Outcome, decode_outcome, encode_outcome, outcome_order
 
 from .models import ConsumerOutcome
 
@@ -150,4 +150,4 @@ class DjangoOutcomeStore:
             # replaces it: last write wins, as it does in the other two stores.
             if held is None or record.attempt >= held.attempt:
                 best[record.subject] = record
-        return sorted(best.values(), key=_order)
+        return sorted(best.values(), key=outcome_order)

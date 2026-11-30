@@ -9,6 +9,18 @@ runnable demo for each.
 
 ## [Unreleased]
 
+### Added
+
+- **Every rule a store author needs is exported.** A stream's lifecycle rules — when
+  a create makes a new stream or repeats one (`decide_create`, `StreamConfig`), when it
+  closes (`decide_close`, `CloseVerdict`), when it has expired (`is_expired`,
+  `check_expiry_allowed`, `reported_expiry`), when it may be deleted (`check_delete`,
+  `check_protocol_delete`) — and when saved producer state lapses
+  (`is_producer_state_expired`) are now public, the same rules the three built-in
+  stores use. So are `outcome_order` for an outcome store of your own, and `own_stamp`,
+  `clean_tags`, `MAX_TAG_LENGTH` and `MAX_CORRELATION_ID_LENGTH` for a store that
+  writes one event to several streams or sizes database columns (#404, #372).
+
 ### Changed
 
 - **A Django project with an access check can no longer start a server that skips

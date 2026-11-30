@@ -6,7 +6,7 @@ files needs no method the protocol lacks, and a third backend found a difference
 neither of these two had on its first run against the shared contract.
 
 It does **not** show the codec is right. Decision 6b makes both stores share
-`encode_outcome`, `decode_outcome` and `_order`, so a defect in any of the three is applied
+`encode_outcome`, `decode_outcome` and `outcome_order`, so a defect in any of the three is applied
 identically by both, agreed on by both, and invisible to the contract suite and
 to the cross-store comparison alike. That was the trade: one shared rendering
 buys structural agreement and spends the independence that would have made
@@ -50,7 +50,7 @@ import os
 from pathlib import Path
 
 from .jsonl_store import _contained, _discard_torn_tail
-from .outcomes import Outcome, _order, decode_outcome, encode_outcome
+from .outcomes import Outcome, decode_outcome, encode_outcome, outcome_order
 
 try:  # pragma: no cover - platform dependent
     import fcntl
@@ -117,7 +117,7 @@ class JsonlOutcomeStore:
             held = best.get(record.subject)
             if held is None or record.attempt >= held.attempt:
                 best[record.subject] = record
-        return sorted(best.values(), key=_order)
+        return sorted(best.values(), key=outcome_order)
 
     def _read(self, consumer: str, stream_path: str) -> list[Outcome]:
         target = self._file(consumer, stream_path)

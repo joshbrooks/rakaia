@@ -256,7 +256,7 @@ def split_payload(
     return [data]
 
 
-def own_stamp(last_event_ts: float | None, now: float) -> float:
+def own_stamp(last_event_ts: float | None, *, now: float) -> float:
     """The event time a store stamps: `now`, but never before its last stamp."""
     return now if last_event_ts is None else max(last_event_ts, now)
 
@@ -329,7 +329,7 @@ class AppendPlan:
         """
         if not any(w is not None and w.event_ts is None for w in self.writes):
             return list(self.writes), None
-        stamp = own_stamp(last_event_ts, now)
+        stamp = own_stamp(last_event_ts, now=now)
         return [
             replace(w, event_ts=stamp) if w is not None and w.event_ts is None else w
             for w in self.writes

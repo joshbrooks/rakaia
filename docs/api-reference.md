@@ -148,6 +148,21 @@ page is the contract.
 | `check_page_size` | `rakaia` | `(limit: 'int \| None') -> 'None'` | Raise `ValueError` for a page `limit` below 1; `None` is allowed. |
 | `check_tagged_read` | `rakaia` | `(tags: 'tuple[str, ...]', limit: 'int \| None') -> 'tuple[str, ...]'` | The cleaned `tags` of a `read_tagged` call, or `ValueError` for a bad call. |
 | `pick_tagged` | `rakaia` | `(messages: 'list[StreamMessage]', tags: 'tuple[str, ...]', *, newest_first: 'bool', limit: 'int \| None') -> 'list[StreamMessage]'` | The messages of `messages` (oldest first) that carry every one of `tags`. |
+| `decide_create` | `rakaia` | `(path: 'str', existing: 'StreamConfig \| None', requested: 'StreamConfig', *, permanent: 'bool' = False) -> 'bool'` | Whether to create `path`: True for a new stream, False when `existing` is the same stream asked for again, which a store answers with it unchanged. |
+| `decide_close` | `rakaia` | `(*, closed: 'bool', closed_by: 'ClosedBy \| None', producer: 'tuple[str, int, int] \| None' = None, producer_state: 'ProducerState \| None' = None, now: 'float') -> 'CloseVerdict'` | Decide a close, plain or fenced. |
+| `CloseVerdict` | `rakaia` | `(close: 'bool', already_closed: 'bool', producer_result: 'ProducerValidationResult \| None' = None, closed_by: 'ClosedBy \| None' = None, touch: 'bool' = False) -> None` | What a close does. |
+| `StreamConfig` | `rakaia` | `(content_type: 'str \| None' = None, ttl_seconds: 'int \| None' = None, expires_at: 'str \| None' = None, closed: 'bool' = False) -> None` | What a create asks for, and what an existing stream was created with. |
+| `check_expiry_allowed` | `rakaia` | `(path: 'str', ttl_seconds: 'int \| None', expires_at: 'str \| None', *, permanent: 'bool' = False) -> 'None'` | Raise `ExpiryNotAllowed` if a permanent store is asked for an expiry. |
+| `is_expired` | `rakaia` | `(ttl_seconds: 'int \| None', expires_at: 'str \| None', last_activity_at: 'float', *, now: 'float', permanent: 'bool' = False) -> 'bool'` | Whether a stream has aged out, by sliding TTL or by absolute expiry. |
+| `reported_expiry` | `rakaia` | `(ttl_seconds: 'int \| None', expires_at: 'str \| None', *, permanent: 'bool' = False) -> 'tuple[int \| None, str \| None]'` | The TTL and expiry `get` reports: none at all on a permanent store, which serves a stream given one earlier as live. |
+| `check_delete` | `rakaia` | `(path: 'str', *, permanent: 'bool' = False, force: 'bool' = False) -> 'None'` | Raise `DeleteNotAllowed` for a `delete()` from Python on a permanent store, unless the caller passed ``force=True``. |
+| `check_protocol_delete` | `rakaia` | `(path: 'str', *, permanent: 'bool' = False) -> 'None'` | Raise `DeleteNotAllowed` if a client may not delete `path`. |
+| `is_producer_state_expired` | `rakaia` | `(state: 'ProducerState', *, now: 'float') -> 'bool'` | Whether `state` has aged out and should be treated as absent. |
+| `own_stamp` | `rakaia` | `(last_event_ts: 'float \| None', *, now: 'float') -> 'float'` | The event time a store stamps: `now`, but never before its last stamp. |
+| `clean_tags` | `rakaia` | `(tags: 'Iterable[str]') -> 'tuple[str, ...]'` | `tags` sorted with duplicates removed, or `ValueError` for a bad one. |
+| `MAX_TAG_LENGTH` | `rakaia` | — | — |
+| `MAX_CORRELATION_ID_LENGTH` | `rakaia` | — | — |
+| `outcome_order` | `rakaia` | `(outcome: 'Outcome') -> 'tuple[bool, str, str]'` | The sort key every `OutcomeStore.latest` uses, so all backends return one order: by offset, with outcomes that have none last, then by subject. |
 | `apply_effects` | `rakaia` | `(effects: 'Iterable[Effect]', *, upsert: 'Callable[[Upsert], tuple[UpsertOutcome, RowAccessor]]', update_run: 'Callable[[list[Update]], None]', delete: 'Callable[[Delete], None]', retire: 'Callable[[Retire], list[dict[str, Any]]]') -> 'ApplyReport'` | Apply `effects` through the four writes an executor supplies. |
 | `RowAccessor` | `rakaia` | — | — |
 | `UpsertOutcome` | `rakaia` | — | — |
@@ -312,6 +327,6 @@ page is the contract.
 
 ## Appendix — coverage
 
-206 exported names across 17 sections. 180 carry a docstring; 26 do not and show `—` above.
+221 exported names across 17 sections. 193 carry a docstring; 28 do not and show `—` above.
 
-Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `Normalizer`, `OnDriftPolicy`, `OnErrorPolicy`, `OutcomeStatus`, `PollStatus`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `Stage`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `UpsertOutcome`, `VACUOUS`, `__version__`, `app`.
+Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `MAX_CORRELATION_ID_LENGTH`, `MAX_TAG_LENGTH`, `Normalizer`, `OnDriftPolicy`, `OnErrorPolicy`, `OutcomeStatus`, `PollStatus`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `Stage`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `UpsertOutcome`, `VACUOUS`, `__version__`, `app`.

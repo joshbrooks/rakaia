@@ -89,22 +89,22 @@ class TestExpiry:
         assert PRODUCER_STATE_TTL_SECONDS == 7 * 24 * 60 * 60
 
     def test_fresh_state_is_not_expired(self):
-        assert not is_producer_state_expired(_state(1, 0), NOW)
+        assert not is_producer_state_expired(_state(1, 0), now=NOW)
 
     def test_state_much_older_than_the_ttl_is_expired(self):
         ancient = _state(1, 0, last_updated=NOW - PRODUCER_STATE_TTL_SECONDS * 10)
-        assert is_producer_state_expired(ancient, NOW)
+        assert is_producer_state_expired(ancient, now=NOW)
 
     def test_exactly_at_the_ttl_is_not_yet_expired(self):
         # The boundary is `>`, not `>=`: a state whose age equals the TTL to the
         # second is still live. Pinned because flipping the comparison is a
         # one-character change that no caller-level test would notice.
         edge = _state(1, 0, last_updated=NOW - PRODUCER_STATE_TTL_SECONDS)
-        assert not is_producer_state_expired(edge, NOW)
+        assert not is_producer_state_expired(edge, now=NOW)
 
     def test_one_second_past_the_ttl_is_expired(self):
         past = _state(1, 0, last_updated=NOW - PRODUCER_STATE_TTL_SECONDS - 1)
-        assert is_producer_state_expired(past, NOW)
+        assert is_producer_state_expired(past, now=NOW)
 
     def test_a_clock_skewed_far_into_the_future_is_not_expired(self):
         # Clock skew between writers gives a *negative* age, and the rule must
@@ -113,7 +113,7 @@ class TestExpiry:
         # age would return not-expired anyway and the case would pass vacuously.
         # At TTL + 1 ahead, `abs()` reads it as expired and this goes red.
         future = _state(1, 0, last_updated=NOW + PRODUCER_STATE_TTL_SECONDS + 1)
-        assert not is_producer_state_expired(future, NOW)
+        assert not is_producer_state_expired(future, now=NOW)
 
 
 # =============================================================================

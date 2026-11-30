@@ -28,7 +28,7 @@ from .types import (
 )
 
 
-def is_producer_state_expired(state: ProducerState, now: float) -> bool:
+def is_producer_state_expired(state: ProducerState, *, now: float) -> bool:
     """Whether `state` has aged out and should be treated as absent.
 
     Expiring state means a long-abandoned producer id starts fresh (at seq 0)
@@ -58,7 +58,7 @@ def validate_producer(
     - Same epoch, exactly one above: accepted.
     - Anything further ahead: a gap.
     """
-    if state is None or is_producer_state_expired(state, now):
+    if state is None or is_producer_state_expired(state, now=now):
         if seq != 0:
             return ProducerSequenceGap(expected_seq=0, received_seq=seq)
         return ProducerAccepted(

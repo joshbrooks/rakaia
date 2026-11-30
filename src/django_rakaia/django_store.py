@@ -58,7 +58,6 @@ from rakaia.types import (
     ProducerState,
     ProducerValidationResult,
     StreamClosed,
-    StreamConfigConflict,
     StreamMessage,
     StreamNotFound,
     clean_tags,
@@ -139,7 +138,7 @@ def write_events(
     (#298).
 
     **Event time.** An event with no `event_ts` gets rakaia's own stamp,
-    `own_stamp(the latest last stamp across the streams, now)`, with `now` read
+    `own_stamp(the latest last stamp across the streams, now=now)`, with `now` read
     once the locks are held, so it agrees with the offset order in every stream
     the event lands in (#284). Every watermark is brought up to it, or a stream
     whose last stamp was earlier could stamp its next event before this one.
@@ -170,7 +169,7 @@ def write_events(
         last = [
             w.last_event_ts for w in watermarks.values() if w.last_event_ts is not None
         ]
-        stamp = own_stamp(max(last) if last else None, time.time())
+        stamp = own_stamp(max(last) if last else None, now=time.time())
     starts: list[int] = []
     for stream in streams:
         watermark = watermarks[stream.stream_id]
@@ -525,30 +524,26 @@ class DjangoStreamStore:
         re-create. A stream given one before the switch was turned on compares as
         having none, as `get` reports.
         """
-        permanent = self._permanent
-        stream_rules.check_expiry_allowed(
-            path, ttl_seconds, expires_at, permanent=permanent
-        )
         self._reap_if_expired(path)
         with transaction.atomic(using=self._using):
             existing = self._get_if_not_expired(path)
-            if existing is not None:
-                if stream_rules.same_config(
-                    stream_rules.StreamConfig(
-                        existing.content_type,
-                        existing.ttl_seconds,
-                        existing.expires_at,
-                        existing.closed,
-                    ),
-                    stream_rules.StreamConfig(
-                        content_type, ttl_seconds, expires_at, closed
-                    ),
-                    permanent=permanent,
-                ):
-                    return existing
-                raise StreamConfigConflict(
-                    f"Stream already exists with different configuration: {path}"
-                )
+            if not stream_rules.decide_create(
+                path,
+                None
+                if existing is None
+                else stream_rules.StreamConfig(
+                    existing.content_type,
+                    existing.ttl_seconds,
+                    existing.expires_at,
+                    existing.closed,
+                ),
+                stream_rules.StreamConfig(
+                    content_type, ttl_seconds, expires_at, closed
+                ),
+                permanent=self._permanent,
+            ):
+                assert existing is not None
+                return existing
 
             now = time.time()
             stream = self._streams().create(
