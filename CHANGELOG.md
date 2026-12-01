@@ -9,6 +9,14 @@ runnable demo for each.
 
 ## [Unreleased]
 
+### Changed
+
+- **Building or reading back an outcome is about five times faster.** An `Outcome`
+  read its own field declarations again every time one was built, and every outcome
+  store, the admin and `prune_outcomes` build one for each record they read. It now
+  reads them once: decoding a stored outcome drops from about 111 to about 21 µs, so
+  reading 100,000 records spends about 2 s decoding instead of about 11 s.
+
 ## [0.13.1] - 2026-11-30
 
 ### Added
