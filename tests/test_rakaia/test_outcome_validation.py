@@ -204,3 +204,34 @@ def test_a_container_of_the_wrong_shape_is_refused_not_coerced(field, value):
     }
     with pytest.raises(ValueError, match="storable as text"):
         Outcome(**kwargs)
+
+
+def test_the_declared_field_types_are_read_once_not_for_every_outcome(monkeypatch):
+    """Reading an outcome back rebuilds it, so this cost scales with stored records.
+
+    Measured on 40b956b: reading `Outcome`'s annotations is about 75 of the 102 us it
+    takes to build one, and every store read, `prune_outcomes` and the admin decode
+    each record they touch. The declaration does not change after import, so this
+    pins the shape rather than the timing -- at most one read, however many outcomes.
+    """
+    import typing
+
+    from rakaia.outcomes import decode_outcome, encode_outcome
+
+    calls: list[object] = []
+    original = typing.get_type_hints
+
+    def counting(obj: object, *args: object, **kwargs: object) -> dict[str, object]:
+        calls.append(obj)
+        return original(obj, *args, **kwargs)
+
+    monkeypatch.setattr(typing, "get_type_hints", counting)
+
+    for i in range(50):
+        outcome = Outcome(**BASE, offset=str(i), stage="project", status="failed")
+        decode_outcome(encode_outcome(outcome))
+
+    assert len(calls) <= 1, (
+        f"100 outcomes built or decoded, but the declared types were read "
+        f"{len(calls)} times -- once per outcome"
+    )

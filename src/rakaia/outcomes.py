@@ -31,6 +31,7 @@ observation about the data nor a verification result.
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import types
@@ -201,6 +202,16 @@ class Outcome:
         encode_outcome(self)
 
 
+@functools.cache
+def _outcome_hints() -> dict[str, object]:
+    """`Outcome`'s declared field types, read once.
+
+    The declaration cannot change after import, and reading it is most of the cost
+    of building an outcome, which every store pays again for each record it reads.
+    """
+    return typing.get_type_hints(Outcome)
+
+
 def _check_fields(outcome: Outcome) -> dict[str, str]:
     """Every declared field against its declared type; `{field: why}` for each miss.
 
@@ -211,7 +222,7 @@ def _check_fields(outcome: Outcome) -> dict[str, str]:
     ``params['k']`` so the message says which value was wrong.
     """
     problems: dict[str, str] = {}
-    hints = typing.get_type_hints(Outcome)
+    hints = _outcome_hints()
     for f in fields(outcome):
         _check_value(f.name, getattr(outcome, f.name), hints[f.name], problems)
     return problems
