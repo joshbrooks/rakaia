@@ -16,6 +16,12 @@ runnable demo for each.
   store, the admin and `prune_outcomes` build one for each record they read. It now
   reads them once: decoding a stored outcome drops from about 111 to about 21 µs, so
   reading 100,000 records spends about 2 s decoding instead of about 11 s.
+- **Appending without the `channels` extra no longer retries a failed import each
+  time.** The Django store tried to load its live-broadcast module on every append,
+  and Python does not remember an import that failed, so a project without
+  `channels` paid for that failure on every write. It now tries once per process,
+  so installing the extra later, or recovering from a one-off failed import, needs
+  a restart before appends broadcast.
 
 ## [0.13.1] - 2026-11-30
 
