@@ -263,14 +263,25 @@ def _publish(stream_id: str, entries: list[StreamEntry]) -> None:
     Delegates to `channels_signals.broadcast_entries`, the one definition of the
     wire frame. Imported lazily and tolerantly: `channels` is an optional extra
     (ADR 0002 / #41), and a consumer that never installed it must still append.
+
+    Python caches a successful import but not a failed one, so without the
+    extra every append paid for a fresh failed import. The failure is
+    remembered for the process instead; the success is left to `sys.modules`,
+    so the function is still looked up on the module each time.
     """
-    if not entries:
+    global _channels_missing
+    if not entries or _channels_missing:
         return
     try:
         from .channels_signals import broadcast_entries
     except ImportError:
+        _channels_missing = True
         return
     broadcast_entries(stream_id, entries)
+
+
+_channels_missing = False
+"""Set once `_publish` has found `channels_signals` cannot be imported."""
 
 
 # How many event ids `DjangoStreamStore.delete` removes per statement. Well
