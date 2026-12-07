@@ -54,7 +54,7 @@ def _resolve_field(model: type, name: str) -> Any | None:
     (``project``), and ``get_field`` resolves both: `Options._forward_fields_map`
     indexes each field under `name` **and** `attname`, with a comment in Django's
     own source saying ``get_field()`` should be able to fetch by attname. That
-    holds identically in Django 4.2 (the declared floor) and 6.0.
+    holds identically in Django 5.2 (the declared floor) and 6.1.
 
     This used to fall back to scanning `get_fields()` by ``attname`` when
     ``get_field`` raised. The loop was unreachable across the whole supported

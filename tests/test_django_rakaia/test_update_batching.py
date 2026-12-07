@@ -965,16 +965,16 @@ class TestALargeFanOutIsChunked:
             _batching().apply(_updates(ids, delta=5))
 
         statements = _update_statements(ctx)
-        # Correct on every backend, and never one statement per row.
         assert FinanceLine.objects.filter(delta=5).count() == 33_000
-        assert len(statements) < 10, len(statements)
-        # Chunked only where the backend declares a cap. Postgres binds
-        # client-side and declares none, so 33,000 values are one statement there
-        # and that is right — asserting a chunk unconditionally made this fail on
-        # the Postgres leg for being correct.
+        # As few statements as the backend's declared cap allows, never one per
+        # row. The cap differs by backend and by Django: Postgres declares none
+        # (one statement), SQLite on Django 6 reports the limit its library was
+        # built with (32,766 by default: two), and SQLite on Django 5.2 declares
+        # a fixed 999 (thirty-four). Each value
+        # costs one parameter, and the SET clause and a spare cost two more.
         declared = getattr(connection.features, "max_query_params", None)
-        if declared is not None and declared < 33_000:
-            assert len(statements) > 1, declared
+        per_statement = (declared or 65_536) - 2
+        assert len(statements) == -(-33_000 // per_statement), declared
 
 
 class TestAnOutOfRangeIntegerIsNotBound:

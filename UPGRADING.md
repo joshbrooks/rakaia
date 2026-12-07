@@ -15,6 +15,18 @@ ones you are crossing.
 
 ---
 
+# Unreleased
+
+## Django 5.2 is now the oldest supported release
+
+rakaia now requires Django 5.2 or newer, up from 4.2, which Django itself stopped
+supporting in April 2026. A project still on 4.2, 5.0 or 5.1 that pins this
+release will have the install refused; one that does not pin will quietly stay on
+an older rakaia. Move to Django 5.2 (the current long-term release) first. Nothing
+else changes: CI now runs the Postgres suite on both 5.2 and the newest release.
+
+---
+
 # 0.13.1
 
 ## A server that skips the project's access check now refuses to start
