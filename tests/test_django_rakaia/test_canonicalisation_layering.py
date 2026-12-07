@@ -275,7 +275,7 @@ class TestTheDefaultsAreUnchanged:
         #
         # `get_field` resolves both spellings by itself: `_forward_fields_map`
         # indexes every forward field under `name` and `attname`, identically in
-        # Django 4.2 and 6.0. That is why `_resolve_field` no longer carries a
+        # Django 5.2 and 6.1. That is why `_resolve_field` no longer carries a
         # fallback scan — see its docstring.
         from .models import Project
 

@@ -11,6 +11,10 @@ runnable demo for each.
 
 ### Changed
 
+- **Django 5.2 is now the oldest supported release, up from 4.2.** Django stopped
+  supporting 4.2 in April 2026, and nothing here was being tested below 6.0. CI now
+  runs the Postgres suite on both Django 5.2, the current long-term release, and
+  the newest one. See [UPGRADING](UPGRADING.md).
 - **Building or reading back an outcome is about five times faster.** An `Outcome`
   read its own field declarations again every time one was built, and every outcome
   store, the admin and `prune_outcomes` build one for each record they read. It now

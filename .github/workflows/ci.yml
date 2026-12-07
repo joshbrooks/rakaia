@@ -89,6 +89,18 @@ jobs:
     # Deliberately a separate job, not extra steps on `test`: it needs a
     # service container and takes longer, and the SQLite run is the one that has
     # to stay fast and green.
+    #
+    # Run twice: on the Django the lockfile resolves (the newest release), and
+    # on 5.2, the oldest one `pyproject.toml` allows. 5.2 is the long-term
+    # release Partisipa runs, on Postgres, so this is the leg where that pair is
+    # tested. The SQLite `test` job stays on the locked Django only; the one
+    # 5.2 difference found so far (SQLite's declared parameter cap) is covered
+    # by a test that reads the cap rather than assuming one.
+    strategy:
+      fail-fast: false
+      matrix:
+        django: ["locked", "5.2"]
+    name: test-postgres (django ${{ matrix.django }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -132,6 +144,15 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --extra dev --extra django --extra postgres
+
+      - name: Swap in the oldest supported Django
+        # Every later `uv run` would re-sync the lockfile's Django back in, so
+        # turn syncing off for the rest of the job once 5.2 is installed.
+        if: matrix.django != 'locked'
+        run: |
+          uv pip install "django~=${{ matrix.django }}.0"
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
+          uv run --no-sync python -c "import django; print('Django', django.get_version())"
 
       - name: Install just
         # The two-worker demo below is run through its recipe, so that the CI
