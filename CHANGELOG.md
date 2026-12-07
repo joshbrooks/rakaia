@@ -22,6 +22,9 @@ runnable demo for each.
   `channels` paid for that failure on every write. It now tries once per process,
   so installing the extra later, or recovering from a one-off failed import, needs
   a restart before appends broadcast.
+- **Tested against Django 6.1.** The suite and the Postgres run now use Django
+  6.1.4, up from 6.0.3, along with the latest release of every other dependency.
+  Nothing changes for a project on 6.0.
 
 ## [0.13.1] - 2026-11-30
 

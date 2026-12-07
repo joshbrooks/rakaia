@@ -55,7 +55,7 @@ jobs:
         # nags to set this to `latest`, which would let CI and a developer
         # typecheck against different releases.
         env:
-          PYRIGHT_PYTHON_FORCE_VERSION: "1.1.411"
+          PYRIGHT_PYTHON_FORCE_VERSION: "1.1.414"
         run: uv run pyright src/
 
       - name: Check the export lists match _EXPORTS
