@@ -70,9 +70,11 @@ def undeclared_writes(
                 for column in (effect.defaults or {})
                 if not _covers(writes, effect.model_label, column)
             )
-        elif isinstance(effect, (Upsert, Delete, Retire)):
-            if effect.model_label not in writes:
-                missing.append(effect.model_label)
+        elif (
+            isinstance(effect, (Upsert, Delete, Retire))
+            and effect.model_label not in writes
+        ):
+            missing.append(effect.model_label)
     return missing
 
 

@@ -128,7 +128,10 @@ class EventTypeFieldListFilter(admin.AllValuesFieldListFilter):
             if 1 <= index <= len(stored):
                 value = str(stored[index - 1])
                 shown = str(choice["display"])
-                choice["display"] = event_label_display(value) + shown[len(value) :]
+                choice = {
+                    **choice,
+                    "display": event_label_display(value) + shown[len(value) :],
+                }
             yield choice
 
 
@@ -399,7 +402,8 @@ class ConsumerOutcomeAdmin(admin.ModelAdmin):
     # outcome at once, in the values the consumer passed rather than the keys.
     search_fields = ["payload"]
     list_per_page = 50
-    fields = [
+    # One tuple for both: every field is shown, and none is editable.
+    fields = readonly_fields = (
         "recorded_at",
         "consumer",
         "stream_path",
@@ -412,8 +416,7 @@ class ConsumerOutcomeAdmin(admin.ModelAdmin):
         "params",
         "attempt",
         "payload",
-    ]
-    readonly_fields = fields
+    )
 
     def get_search_results(self, request, queryset, search_term):
         """Search the payload for what the consumer passed, not for its spelling.

@@ -48,7 +48,7 @@ dev = [
     # lock-less install from silently linting to a different standard. Bump them
     # together with the lock.
     "ruff>=0.16.4",
-    "pyright>=1.1.411",
+    "pyright>=1.1.414",
     "pytest>=8.0.0",
     "pytest-asyncio>=0.24.0",
     "pytest-cov>=6.0.0",

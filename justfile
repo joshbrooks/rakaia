@@ -547,7 +547,7 @@ fmt:
 # `PYRIGHT_PYTHON_IGNORE_WARNINGS` silences that nag, which prints after the
 # results and pushes real errors out of a `| tail`; it changes nothing that runs.
 typecheck:
-    PYRIGHT_PYTHON_IGNORE_WARNINGS=1 PYRIGHT_PYTHON_FORCE_VERSION=1.1.411 uv run pyright src/
+    PYRIGHT_PYTHON_IGNORE_WARNINGS=1 PYRIGHT_PYTHON_FORCE_VERSION=1.1.414 uv run pyright src/
 
 # Rewrite `__all__` and the TYPE_CHECKING imports in both packages from `_EXPORTS`.
 # Run it after adding or removing an export, then commit the result.
