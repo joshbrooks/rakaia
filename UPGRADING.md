@@ -15,7 +15,14 @@ ones you are crossing.
 
 ---
 
-# Unreleased
+# 0.14.0
+
+## The admin no longer deletes events, streams or entries
+
+Every admin page this library registers, including those `register_stream_event_admin`
+makes, now only shows rows, for superusers too. A project that removed events from the
+admin must call the store instead (`store.delete(path, force=True)`) or run
+`manage.py prune_orphan_events`.
 
 ## Django 5.2 is now the oldest supported release
 
