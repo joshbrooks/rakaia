@@ -1,8 +1,9 @@
 """
 Django admin configuration for normalized stream events.
 
-Provides an interface for viewing and managing streams, events, and entries
-in the Django admin.
+Every page here is read-only: streams, events, entries and outcomes can be looked at, never added,
+changed or deleted from the admin, because recorded events are the record. Removing them stays a store
+operation: ``store.delete(path, force=True)`` and the ``prune_orphan_events`` command.
 """
 
 import json
@@ -29,8 +30,21 @@ from django_rakaia.models import (
 from rakaia.outcomes import Outcome, decode_outcome
 
 
+class _ReadOnlyAdmin(admin.ModelAdmin):
+    """A page that shows rows and offers no add, change or delete, superusers included."""
+
+    def has_add_permission(self, request) -> bool:  # noqa: ARG002
+        return False
+
+    def has_change_permission(self, request, obj=None) -> bool:  # noqa: ARG002
+        return False
+
+    def has_delete_permission(self, request, obj=None) -> bool:  # noqa: ARG002
+        return False
+
+
 @admin.register(Stream)
-class StreamAdmin(admin.ModelAdmin):
+class StreamAdmin(_ReadOnlyAdmin):
     """Admin interface for Stream model."""
 
     list_display = ["stream_id", "event_count", "last_entry_offset", "created_at"]
@@ -235,7 +249,7 @@ class StreamPrefixListFilter(admin.SimpleListFilter):
 
 
 @admin.register(StreamEvent)
-class StreamEventAdmin(admin.ModelAdmin):
+class StreamEventAdmin(_ReadOnlyAdmin):
     """Admin interface for StreamEvent model."""
 
     list_display = [
@@ -289,7 +303,7 @@ class StreamEventAdmin(admin.ModelAdmin):
 
 
 @admin.register(StreamEntry)
-class StreamEntryAdmin(admin.ModelAdmin):
+class StreamEntryAdmin(_ReadOnlyAdmin):
     """Admin interface for StreamEntry model."""
 
     list_display = [
@@ -360,7 +374,7 @@ def _outcome_field(obj: ConsumerOutcome, name: str) -> str:
 
 
 @admin.register(ConsumerOutcome)
-class ConsumerOutcomeAdmin(admin.ModelAdmin):
+class ConsumerOutcomeAdmin(_ReadOnlyAdmin):
     """What a consumer could not apply, newest first, and why.
 
     The one screen this app's operational bookkeeping gets — `ConsumerCursor`,
@@ -441,15 +455,6 @@ class ConsumerOutcomeAdmin(admin.ModelAdmin):
             char if char.isascii() else json.dumps(char)[1:-1] for char in search_term
         )
         return super().get_search_results(request, queryset, escaped)
-
-    def has_add_permission(self, request) -> bool:  # noqa: ARG002
-        return False
-
-    def has_change_permission(self, request, obj=None) -> bool:  # noqa: ARG002
-        return False
-
-    def has_delete_permission(self, request, obj=None) -> bool:  # noqa: ARG002
-        return False
 
     @admin.display(description="Consumer")
     def consumer(self, obj: ConsumerOutcome) -> str:
@@ -544,7 +549,7 @@ def register_stream_event_admin(event_model_class):
     ):
         return
 
-    class StreamEventSubclassAdmin(admin.ModelAdmin):
+    class StreamEventSubclassAdmin(_ReadOnlyAdmin):
         list_display = [
             "id",
             "event_type_badge",

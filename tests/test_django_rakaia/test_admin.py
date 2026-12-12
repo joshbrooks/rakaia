@@ -735,3 +735,62 @@ class TestTheOutcomeScreenReadsThePayload:
         assert "submission/tf611" in str(row)
         assert "ledger 100%" in str(row)
         assert "%2F" not in str(row) and "%25" not in str(row)
+
+
+def _rakaia_admins():
+    """Every admin page this library registers: its own models and any `StreamEvent` subclass."""
+    return [
+        (model, model_admin)
+        for model, model_admin in django_admin.site._registry.items()
+        if model._meta.app_label == "django_rakaia" or issubclass(model, StreamEvent)
+    ]
+
+
+class TestRecordedEventsCannotBeChangedFromTheAdmin:
+    """Recorded events are the record: no admin page may add, change or delete them.
+
+    Before this, only the outcomes page was read-only; a superuser could delete events, streams and
+    entries from the others. Mutation: giving `StreamEventAdmin` back `admin.ModelAdmin` as its base
+    turned `test_no_page_offers_add_change_or_delete[StreamEvent]` and
+    `test_a_superuser_cannot_delete_an_event` red.
+    """
+
+    def test_every_page_is_covered(self) -> None:
+        models = {model.__name__ for model, _ in _rakaia_admins()}
+        assert {
+            "Stream",
+            "StreamEvent",
+            "StreamEntry",
+            "ConsumerOutcome",
+            "AppStreamEvent",
+        } <= models
+
+    @pytest.mark.parametrize(
+        "model_admin",
+        [model_admin for _, model_admin in _rakaia_admins()],
+        ids=[model.__name__ for model, _ in _rakaia_admins()],
+    )
+    def test_no_page_offers_add_change_or_delete(self, model_admin) -> None:
+        request = RequestFactory().get("/")
+        request.user = _AdminUser()  # type: ignore[assignment]
+        assert not model_admin.has_add_permission(request)
+        assert not model_admin.has_change_permission(request)
+        assert not model_admin.has_delete_permission(request)
+        assert "delete_selected" not in model_admin.get_actions(request)
+
+    def test_a_superuser_cannot_delete_an_event(self, admin_client) -> None:
+        _, event, entry = _entry("s:delete", 1)
+        url = f"/admin/django_rakaia/streamevent/{event.pk}/delete/"
+        # The page itself is refused. A POST alone would not prove it: in this test app an event has
+        # rows on read-only pages linked to it, so the old admin already answered "Cannot delete".
+        assert admin_client.get(url).status_code == 403
+        assert admin_client.post(url, {"post": "yes"}).status_code == 403
+        assert StreamEvent.objects.filter(pk=event.pk).exists()
+        assert StreamEntry.objects.filter(pk=entry.pk).exists()
+
+    def test_a_superuser_can_still_read_an_event(self, admin_client) -> None:
+        _, event, _ = _entry("s:read", 1)
+        response = admin_client.get(
+            f"/admin/django_rakaia/streamevent/{event.pk}/change/"
+        )
+        assert response.status_code == 200
