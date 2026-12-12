@@ -9,6 +9,8 @@ runnable demo for each.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-12
+
 ### Changed
 
 - **The admin can no longer add, change or delete events, streams or entries.** Only the

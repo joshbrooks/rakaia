@@ -1,5 +1,12 @@
 # Directory Update Log
 
+## 2026-12-12
+
+* **Note**: released as 0.14.0. Django 5.2 is now the oldest supported release (#421), and every
+  admin page only shows rows, so events are removed through the store or `prune_orphan_events`
+  (#422). Also in it: outcomes decode about five times faster (#418), and a failed broadcast import
+  is no longer retried on every append (#419).
+
 ## 2026-11-30
 
 * **Note**: released as 0.13.1. `docs/whats-new.md` section 48 shows a whole protocol-server store
