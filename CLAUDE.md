@@ -103,48 +103,11 @@
   claims they modify.
 - Research notes live in `docs/research/` and are deliberately **not** in the
   nav. They are dated and are not decisions; decisions go in `docs/adr/`.
-- **A release updates five files, and a PR updates the first of them.** These
-  drifted apart across `0.3.0`/`0.3.1`, which is what this rule exists to stop:
-  - `CHANGELOG.md` — for anything a consumer of the library could notice, under
-    `[Unreleased]`, in the PR that makes the change. Repo tooling is out of scope
-    by long precedent: the uv pin, the lint config and the CI matrix have never
-    been changelogged, because the file documents the library, not the workshop.
-    Never leave `[Unreleased]` absent: the release-prep PR renames it and
-    immediately adds an empty one back. Reconstructing a release from the git log
-    at tag time is how `whats-new.md` got skipped for two releases.
-  - `UPGRADING.md` — if anything breaks, *or* if something works differently in a
-    way that fails quietly. A trap that raises nothing (changing `RAKAIA_STORE`
-    moves no data) belongs here even though it breaks no signature.
-  - `docs/whats-new.md` — if a headline capability landed. It is a **cumulative**
-    tour: append a numbered section, never rewrite the earlier ones. Every
-    section owes the reader a problem, a snippet, and a one-command demo — and
-    when no example covers the capability yet, name the tests that prove it
-    instead of inventing a command, the way section 18 does.
-  - `docs/examples.md` — if an example changed, and always check *Known gaps*.
-    A new public API with no example is a gap; say so there rather than letting
-    the matrix imply coverage that does not exist.
-  - `okf/` — the machine-readable bundle. A new name, setting or command goes in
-    the concept page that owns it, and every such edit gets a dated entry in
-    `okf/log.md`. *Examples* are gated (`test_docs_names_resolve.py` fails
-    when an `examples/` directory has no bundle page), and so are every `RAKAIA_*`
-    setting and management command (`test_okf_covers_settings_and_commands.py`);
-    a new exported name is not, so that one is on whoever writes the PR.
-- **A new setting or management command is a feature, not plumbing.** The tour's
-  *headline capability* test reads as an invitation to skip anything that sounds
-  internal, and that is how `0.7.0` shipped: paged catch-up reads, the event
-  stamp that can no longer contradict an event's position, and
-  `RAKAIA_PERMANENT_STREAMS` with `manage.py prune_orphan_events` all reached
-  `CHANGELOG.md` and none of them reached `docs/whats-new.md` or `okf/` until
-  after the tag. If a consumer would change a setting, run a command, or get a
-  different answer from the same call, it belongs in the tour and the bundle.
-  Nothing checks `docs/whats-new.md`, and `okf/` only for settings, commands and examples, so this is on whoever writes the PR;
-  the repair costs an afternoon of reading eleven commits back, which is what it
-  cost here.
-- **Tag a release `v<version>`, with the `v`.** `publish.yml` triggers on `v*`
-  (plus a manual `workflow_dispatch`), so a tag named `0.4.0` publishes nothing — no failure, no output,
-  just an absent release that looks like a slow PyPI. Worth stating because the
-  sibling repos disagree: `formkit-ninja` tags `4.1.0` without a prefix, and
-  moving between the two in one sitting is how the wrong one gets typed.
+- **A PR that changes anything a consumer could notice adds a line to `CHANGELOG.md`
+  under `[Unreleased]`.** That includes a new setting, management command or public name,
+  which also has to reach `okf/` and usually `docs/whats-new.md`. Read
+  [`docs/agents/release.md`](docs/agents/release.md) before preparing or tagging a release,
+  or when a change adds a setting, a command or a public name.
 
 - **Doc code samples are checked against the real signature, not from memory.**
   Every name in a snippet must resolve and every keyword must exist —
@@ -182,83 +145,15 @@
 
 ## Cross-repo claims are measured, not remembered
 
-This repository is one of three that make one product — partisipa-import,
-formkit-ninja and rakaia — plus `catalpainternational/ansible`, which alone
-records what each host actually runs. Any claim about what another one of them
-pins, requires or deploys is a **measurement with a date on it**, and it goes
-stale within a day or two. Your memory of it, and anything you read about it
-earlier in a session, are both worse than stale: they read exactly like
-something current.
-
-So before you assert cross-repo state — in an issue, a comment, a commit
-message, a plan, or a decision about what to work on — fetch and read it:
-
-```bash
-git -C <repo> fetch --all -q
-git -C <repo> show origin/main:backend/pyproject.toml   # what partisipa pins
-git -C <repo> show origin/main:backend/uv.lock          # what it resolves
-git -C ~/github/catalpainternational/ansible show \
-    origin/partisipa:host_vars/partisipa-production.yaml   # what partisipa-import production runs
-```
-
-That host file names only a partisipa-import tag (`git_version`); it does not say
-which Python runs. Production is not containerised: ansible installs it with uv,
-which picks the newest interpreter the tag's `requires-python` allows, so only
-the host can answer (`/var/www/partisipa/env/bin/python --version`). The
-`3.12-bookworm` image in the tag's `containers.yml` is staging's and the
-development copies', not production's; the two differed on 2026-10-29 (3.12.16
-and 3.13.7). `host_vars/partisipa.yaml` on ansible's default branch is the older
-`partisipa` app (p7a), not this one.
-
-Read from `origin/<branch>`, never from a working tree — yours or a sibling's —
-and never from a document that quotes it. A tag is not a release, a release is
-not a merge, and a merge is not a deploy; each of those gaps has been the answer
-to "why is this not working" at least once.
-
-**And never turn a release note into a consequence for another repository
-without opening that repository's code** — in either direction, whether you are
-reading their changelog or writing your own. A changelog says what changed in
-the package. It does not say what that means for a consumer, who may already do
-the thing, may not reach the code at all, or may hold a pin that makes it moot.
-
-Both halves cost real work on 2026-09-23. An agent reported partisipa-import as
-pinning `rakaia-streams==0.5.*`, from a checkout 134 commits behind
-`origin/main`, when that repo's own `main` had said `==0.6.*` for a day — and a
-second repo planned a version crossing against that premise before a third
-re-measured and caught it. Note where the damage is: not in the stale checkout,
-which is ordinary, but in the claim leaving the repo that could have checked it.
-The other half, the same day: a note that rakaia 0.7.0 "changes what a `--reset`
-backfill destroys" was carried into six pages before anyone opened
-partisipa-import's backfill commands and found they had been doing that delete
-themselves all along.
-
-This library is consumed and pre-1.0, and `docs/public-api.md` is the promise.
-Its bounds are conditional, which is the part that tells you what to check:
-`>=0.X,<0.X+1` is right for a consumer living inside Tier 1, but a consumer that
-queries the ORM models or imports a submodule path directly pins to an exact
-minor, because the table shape and the module layout are both allowed to move
-within a minor. partisipa-import is squarely in that second case —
-`django_rakaia.models.StreamEntry`/`StreamEvent` across eight management commands,
-and `rakaia.replaying._reducer_wants_touched` (`rakaia.replay` before 0.8) in one
-test — so it pins an exact minor: `==0.12.*` on `develop` and `==0.10.*` on `main`
-(measured 2026-11-26, `git show origin/<branch>:backend/pyproject.toml`). That pin
-moves often; re-measure it rather than quote this line.
-
-**So work out which tier you changed before writing that it reaches them.** A
-Tier 1 change is not supposed to arrive until a minor. A Tier 2 change — an ORM
-column, a module path — reaches anyone on an exact-minor pin the moment they
-move it, and nobody at all before, whatever the changelog says. That is a
-question you can answer here, in this repo, before you write the sentence.
-
-The `--reset` example above is not a mistake this repo made: it was a claim
-*about* rakaia propagating through other people's documents while nobody opened
-the consumer's code. It sits here as the worked example of the rule, because the
-answer was in partisipa-import's seven `_prepare_stream` sites and no amount of
-care with our own changelog would have produced it.
-
-The cross-repo state itself — version table, what each host runs, the shared
-ADRs — lives in `joshbrooks/shared` and is gated by `just check` there. Treat it
-the same way: a starting point to re-measure from, never an answer to quote.
+This repository is one of three that make one product (partisipa-import, formkit-ninja and
+rakaia), plus `catalpainternational/ansible`, which alone records what each host runs. Any
+claim about what another of them pins, requires or deploys is a dated measurement: fetch and
+read it from `origin/<branch>`, never from a working tree or a document that quotes it, and
+never turn a changelog line into a consequence for another repository without opening that
+repository's code. partisipa-import pins an exact minor because it reads the ORM models and
+submodule paths directly, so a Tier 2 change (a column, a module path) reaches it the moment
+it moves the pin. Read [`docs/agents/cross-repo.md`](docs/agents/cross-repo.md) before
+asserting cross-repo state or writing that a change reaches a consumer.
 
 ## Agent skills
 
@@ -275,43 +170,3 @@ Canonical five-label vocabulary, unmapped. See `docs/agents/triage-labels.md`.
 ### Domain docs
 
 Single-context. Domain language lives in `docs/glossary.md` (not `CONTEXT.md`); decisions in `docs/adr/`. When a skill asks to read or create `CONTEXT.md`, read or update `docs/glossary.md` instead — it is this repo's domain doc. See `docs/agents/domain.md`.
-
-## gstack
-
-Use the `/browse` skill from gstack for all web browsing. Never use `mcp__claude-in-chrome__*` tools.
-
-### Available skills
-
-- `/office-hours`
-- `/plan-ceo-review`
-- `/plan-eng-review`
-- `/plan-design-review`
-- `/design-consultation`
-- `/design-shotgun`
-- `/design-html`
-- `/review`
-- `/ship`
-- `/land-and-deploy`
-- `/canary`
-- `/benchmark`
-- `/browse`
-- `/connect-chrome`
-- `/qa`
-- `/qa-only`
-- `/design-review`
-- `/setup-browser-cookies`
-- `/setup-deploy`
-- `/retro`
-- `/investigate`
-- `/document-release`
-- `/codex`
-- `/cso`
-- `/autoplan`
-- `/plan-devex-review`
-- `/devex-review`
-- `/careful`
-- `/freeze`
-- `/guard`
-- `/unfreeze`
-- `/gstack-upgrade`
-- `/learn`
