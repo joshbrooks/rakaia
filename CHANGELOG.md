@@ -11,6 +11,11 @@ runnable demo for each.
 
 ### Changed
 
+- **The admin can no longer add, change or delete events, streams or entries.** Only the
+  outcomes page was read-only before, so any superuser could delete recorded events from
+  the admin. Every page this library registers, including those `register_stream_event_admin`
+  makes, now only shows rows. Removing events is still done through the store
+  (`store.delete(path, force=True)`) or the `prune_orphan_events` command.
 - **Django 5.2 is now the oldest supported release, up from 4.2.** Django stopped
   supporting 4.2 in April 2026, and nothing here was being tested below 6.0. CI now
   runs the Postgres suite on both Django 5.2, the current long-term release, and
