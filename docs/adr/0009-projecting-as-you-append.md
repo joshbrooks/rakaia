@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (unreleased)
 - **Date:** 2026-12-14
-- **Deciders:** rakaia maintainers, with the sshcert approval site as the first consumer
+- **Deciders:** rakaia maintainers, with an approval web app as the first consumer
 - **Related:** [ADR 0007](./0007-an-outcome-is-recorded-where-the-cursor-is-committed.md)
   (where a consumer records a failed apply);
   [ADR 0002](./0002-framework-vs-protocol-server-boundary.md) (what the core may
