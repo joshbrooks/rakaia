@@ -1620,6 +1620,28 @@ $ uv run pytest tests/test_rakaia/test_write_your_own_store.py -q
 
 → Deep dive: [Write your own store](write-your-own-store.md#a-store-the-protocol-server-can-run-on)
 
+## 49. Show a change on the next page
+
+**The problem.** A page that records "approved" as an event wants the next page to
+show it approved, but the tables were only filled later, by a replay or a consumer.
+
+`append_and_project` appends the event and runs its handlers in one transaction. The
+rows are there when it returns, and if a handler raises, the event is not kept either:
+
+```python
+from django_rakaia import append_and_project
+
+appended, projected = append_and_project("requests:7", b'{"kind": "APPROVED"}')
+```
+
+**See it.**
+
+```console
+$ uv run pytest tests/test_django_rakaia/test_append_and_project.py -q
+```
+
+→ Deep dive: [Show a change on the next page](project-as-you-append.md)
+
 ---
 
 ## Where to go next

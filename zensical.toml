@@ -49,6 +49,7 @@ nav = [
         { "Preview a replay with no writes" = "dry-run-and-executors.md" },
         { "Build a projection" = "projection-cookbook.md" },
         { "Read a stream incrementally" = "subscriber-cursors.md" },
+        { "Show a change on the next page" = "project-as-you-append.md" },
         { "Store streams in files" = "store-streams-in-files.md" },
         { "Write your own store" = "write-your-own-store.md" },
         { "Combine human and machine decisions" = "alerts-projection.md" },
@@ -70,6 +71,7 @@ nav = [
             { "ADR 0005 — Stream positions stay a counted offset" = "adr/0005-stream-positions-stay-a-counted-offset.md" },
             { "ADR 0006 — Changing a backend is a copy" = "adr/0006-changing-backends-is-a-copy.md" },
             { "ADR 0007 — Where an outcome is recorded" = "adr/0007-an-outcome-is-recorded-where-the-cursor-is-committed.md" },
+            { "ADR 0009 — Projecting as you append" = "adr/0009-projecting-as-you-append.md" },
         ] },
     ] },
     { "Look it up" = [
