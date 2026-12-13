@@ -76,6 +76,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "Rebuilding tables (replay)": (
         "replay",
         "replay_stream",
+        "append_and_project",
         "merge_replay",
         "ReplayResult",
         "DriftLedger",

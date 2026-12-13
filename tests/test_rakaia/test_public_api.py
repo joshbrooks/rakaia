@@ -264,6 +264,7 @@ DJANGO_RAKAIA_PUBLIC = {
     "reset_store_cache",
     "register_stream_event_admin",
     "replay_stream",
+    "append_and_project",
     "stream_model",
     # Added with the stream-coverage check (#285).
     "stream_coverage",

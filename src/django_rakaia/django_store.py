@@ -46,6 +46,7 @@ from rakaia.append_decision import (
     own_stamp,
     plan_appends,
     plan_initial_write,
+    split_payload,
 )
 from rakaia.context import correlation_for, merge_provenance
 from rakaia.json_mode import is_json_content_type
@@ -922,6 +923,27 @@ class DjangoStreamStore:
         if limit is not None:
             entries = entries[:limit]
         return [message_of(entry) for entry in entries]
+
+    def _just_appended(self, path: str, data: bytes) -> tuple[int, list[StreamMessage]]:
+        """The messages the last append of `data` to `path` stored, oldest first,
+        and the position the first of them has in ``read(path)``.
+
+        For `django_rakaia.append_and_project`, called inside the transaction that
+        appended, so the stream row is still locked and no other writer can have
+        added to it since: the newest messages are this append's. There is one per
+        element when a JSON stream flattened an array, so the count comes from
+        `split_payload`, the rule the append itself used.
+        """
+        stream = self._require(path)
+        count = len(split_payload(stream.content_type, data))
+        total = stream.entries.count()
+        newest = list(
+            stream.entries.select_related("event")
+            .prefetch_related("event__tags")
+            .order_by("-offset")[:count]
+        )
+        newest.reverse()
+        return total - len(newest), [message_of(entry) for entry in newest]
 
     def _read_since(
         self, stream: Stream, offset: str | None = None, *, limit: int | None = None
