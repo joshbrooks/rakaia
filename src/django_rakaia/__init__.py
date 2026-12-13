@@ -73,6 +73,7 @@ _EXPORTS: dict[str, str] = {
     "DjangoExecutor": "django_rakaia.effect_executor",
     "DjangoProjectionReader": "django_rakaia.projection_reader",
     "replay_stream": "django_rakaia.replay",
+    "append_and_project": "django_rakaia.replay",
     # -- verifying a rebuild -------------------------------------------------
     "diff_effects_against_rows": "django_rakaia.verification",
     "PreloadedProjectionReader": "django_rakaia.verification",
@@ -170,7 +171,7 @@ if TYPE_CHECKING:
     from .outcomes import DjangoOutcomeStore
     from .projection_reader import DjangoProjectionReader
     from .rebuild import GuardNotArmed, ScratchAliasNotEmpty, rebuild_and_verify
-    from .replay import replay_stream
+    from .replay import append_and_project, replay_stream
     from .store import get_store, reset_store_cache
     from .streams import ModelStreamReader
     from .subscription import (
@@ -227,6 +228,7 @@ __all__ = [
     "VACUOUS",
     "VacuousVerification",
     "VerificationError",
+    "append_and_project",
     "append_event",
     "assert_no_live_writes",
     "canonical_value",

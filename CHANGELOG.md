@@ -9,6 +9,14 @@ runnable demo for each.
 
 ## [Unreleased]
 
+### Added
+
+- **`django_rakaia.append_and_project` writes an event and its rows together.** It appends
+  one event and runs the stream's handlers on it in the same transaction, so the next page
+  shows the change, and a handler that fails takes the event back out. Handler versions are
+  chosen as a full replay would choose them. See
+  [Show a change on the next page](docs/project-as-you-append.md) and ADR 0009.
+
 ## [0.14.0] - 2026-12-12
 
 ### Changed
