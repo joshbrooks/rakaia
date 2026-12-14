@@ -249,6 +249,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     ),
     "Django model integration": (
         "stream_model",
+        "AddEventDataIndex",
         "register_stream_event_admin",
         "canonical_value",
         "DEFAULT_NORMALIZERS",
