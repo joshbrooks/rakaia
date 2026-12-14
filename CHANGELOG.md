@@ -17,6 +17,20 @@ runnable demo for each.
   chosen as a full replay would choose them. See
   [Show a change on the next page](docs/project-as-you-append.md) and ADR 0009.
 
+### Changed
+
+- **A large batch is faster when live subscribers are set up.** With the `channels`
+  extra and a channel layer configured, the Django store started a new event loop
+  for every event it announced, so most of a big `append_many` was spent there. A
+  batch now goes out through one loop, with the same frames in the same order. With
+  the in-memory channel layer on Postgres, 3,000 events went from 2.0 s to 0.5 s and
+  8,850 from 5.7 s to 1.1 s; other channel layers were not measured.
+- **The Django guide shows how to write many events at once.** A new section,
+  *Writing many events at once*, explains why a seed, import or backfill should
+  call `append_many` once per stream instead of `append` in a loop: on Postgres,
+  3,000 appends in one transaction took 32 s one at a time and 0.4 s as a batch,
+  with the same events recorded at the same offsets.
+
 ## [0.14.0] - 2026-12-12
 
 ### Changed

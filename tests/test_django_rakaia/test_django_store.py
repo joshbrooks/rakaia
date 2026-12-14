@@ -257,6 +257,13 @@ class TestDjangoStreamStore:
             ]
 
         assert rows("bulk") == rows("loop")
+
+        def watermark(path):
+            w = StreamOffsetWatermark.objects.get(stream_path=path)
+            return w.high, w.last_event_ts
+
+        # The high-water and the last stamp end where the loop left them.
+        assert watermark("bulk") == watermark("loop") == (3, 2_000_000_000.0)
         # Results returned in input order, offsets contiguous from 1.
         assert [r.message.offset for r in returned] == [
             format_offset(1),

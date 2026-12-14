@@ -175,6 +175,50 @@ def test_many_concurrent_appends_produce_no_duplicate_offsets() -> None:
 
 @requires_row_locks
 @pytest.mark.django_db(transaction=True)
+def test_concurrent_batches_produce_no_duplicate_offsets() -> None:
+    """The batch door under contention: four `append_many` calls at once.
+
+    `test_many_concurrent_appends_produce_no_duplicate_offsets` races single
+    appends; this races batches, so the batch path is held to the same promise:
+    offsets exactly 1..N. The stream already has an event, so the high-water row
+    exists and the locks, not its first insert, serialise the writers.
+
+    Two locks stand between the writers, the stream row and the high-water, and
+    either alone is enough: this goes red (a duplicate offset) only with both
+    removed. That a batch's events then sit in one unbroken block follows from it
+    taking its offsets in one step, which no lock mutation can split, so it is not
+    asserted here.
+    """
+    store = DjangoStreamStore()
+    store.create(PATH)
+    store.append(PATH, b'{"seed": true}')
+
+    writers = 4
+    per_batch = 50
+    ready = threading.Barrier(writers)
+
+    def writer(n: int) -> Any:
+        def inner() -> None:
+            ready.wait(timeout=10)
+            store.append_many(
+                PATH,
+                [(f'{{"w": {n}, "i": {i}}}'.encode(), None) for i in range(per_batch)],
+            )
+
+        return inner
+
+    _run(*[writer(n) for n in range(writers)])
+
+    offsets = sorted(
+        StreamEntry.objects.filter(stream__stream_id=PATH).values_list(
+            "offset", flat=True
+        )
+    )
+    assert offsets == list(range(1, writers * per_batch + 2))
+
+
+@requires_row_locks
+@pytest.mark.django_db(transaction=True)
 def test_fanning_into_the_same_streams_in_opposite_orders_does_not_deadlock(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

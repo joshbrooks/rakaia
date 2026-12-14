@@ -328,6 +328,47 @@ same database as the store. A store built with `using="other"` needs
 `transaction.atomic(using="other")`, because a bare `atomic()` holds the
 default database, and each append then commits on its own.
 
+## Writing many events at once
+
+A seed, an import or a backfill that writes hundreds or thousands of events
+should hand them to `append_many`, one call per stream, rather than calling
+`append` in a loop:
+
+```python
+import json
+
+from django.db import transaction
+from django_rakaia import DjangoStreamStore
+from rakaia import AppendOptions
+
+store = DjangoStreamStore()
+
+with transaction.atomic():
+    store.append_many(
+        "translations",
+        [
+            (json.dumps(change).encode(), AppendOptions(label="translation:set"))
+            for change in changes
+        ],
+    )
+```
+
+It records what the loop would: the same events, in the same order, at the same
+offsets, with each item's own label, metadata and any time you give it. One
+difference: items without a time of their own all get the same stamp, taken
+once for the batch, where the loop stamps each as it lands. The other
+difference is the cost. The loop takes the stream's lock and moves its offset counter once
+per event; `append_many` does each once for the whole batch and inserts the
+events together, so a batch of any size is a handful of statements.
+
+On Postgres the loop also gets slower as it goes, when it runs inside one
+transaction: 3,000 appends took 32 seconds, and the same 3,000 through
+`append_many` took under half a second. Events for two streams are two calls,
+inside one `transaction.atomic()` if they must land together. The lock is held
+until the batch commits, so a very large batch on a stream that live requests
+also write to makes them wait; split it into chunks of a few thousand if that
+matters.
+
 ## Real-time SSE
 
 When a `StreamEntry` is saved, `django_rakaia.channels_signals` broadcasts
@@ -620,6 +661,21 @@ publishes nothing. `append_many` (several events, one stream) and
 `append_to_many` (one event, several streams) are single calls that do the same
 thing on their own; an outer transaction is how to get several events on
 several streams. Measured on SQLite and Postgres 16 on 18 November 2026.
+
+**Writing many events, precisely.** Measured on Postgres 16 on 14 December 2026,
+one stream, every write inside one outer `atomic()`, the live broadcast off: a
+loop of `append` took 8.7 s for 1,000 events and 31.7 s for 3,000, at seven
+statements each (a savepoint, the stream read, the watermark read and update,
+two inserts, the release); `append_many` took 0.16 s, 0.39 s and 1.11 s for
+1,000, 3,000 and 8,850, at those same seven statements for the whole batch. The
+loop slows because each append locks the one `StreamOffsetWatermark` row inside
+its own savepoint: per 100 appends, the locked read went from 0.022 s at the
+start to 0.294 s by the 3,000th, and the update did the same. On a bare table,
+3,000 rounds of a locked read and an update in one transaction stay flat, with
+or without a savepoint per round; only both together slow down (0.063 s for the
+first 100 rounds, 0.412 s for the last). Why Postgres pays for that pairing is
+not measured here. `append_many` takes the lock once. Its statements are pinned
+by `test_append_query_cost.py::test_append_many_is_flat_in_the_batch_size`.
 
 **A store named by dotted path, precisely.** `get_store()` runs
 `import_string` on the value, calls the result with no arguments, and checks the

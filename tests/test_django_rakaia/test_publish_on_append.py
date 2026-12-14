@@ -246,3 +246,33 @@ class TestEachEntryIsPublishedOnce:
         written = set(StreamEntry.objects.values_list("pk", flat=True)) - before
         assert len(written) == 2, "a project lands in its user's and its area's stream"
         assert sorted(published) == sorted(written)
+
+
+class TestABatchIsSentInOneGo:
+    """A batch reaches the channel layer through one `async_to_sync`, not one per
+    entry: outside a running loop each call starts and closes an event loop, and
+    that was most of what a 3,000-event batch cost (vk-2786)."""
+
+    def test_one_crossing_into_async_for_a_whole_batch(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from django_rakaia import channels_signals
+
+        crossings: list[object] = []
+        original = channels_signals.async_to_sync
+
+        def counting(fn):
+            sync = original(fn)
+
+            def called(*args, **kwargs):
+                crossings.append(args)
+                return sync(*args, **kwargs)
+
+            return called
+
+        monkeypatch.setattr(channels_signals, "async_to_sync", counting)
+        store = DjangoStreamStore()
+        store.create(PATH)
+        store.append_many(PATH, [(b'{"n": %d}' % n, None) for n in range(20)])
+
+        assert len(crossings) == 1
