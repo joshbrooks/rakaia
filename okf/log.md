@@ -3,7 +3,7 @@
 ## 2026-12-14
 
 * **Update**: [Django integration](concepts/django-integration.md) — `AddEventDataIndex`, a
-  migration step that indexes one key inside event data (vk-2788).
+  migration step that indexes one key inside event data.
 
 ## 2026-12-12
 

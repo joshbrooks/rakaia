@@ -266,7 +266,7 @@ DJANGO_RAKAIA_PUBLIC = {
     "replay_stream",
     "append_and_project",
     "stream_model",
-    # A migration step that indexes a key inside event data (vk-2788).
+    # A migration step that indexes a key inside event data.
     "AddEventDataIndex",
     # Added with the stream-coverage check (#285).
     "stream_coverage",
