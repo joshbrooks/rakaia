@@ -1,5 +1,10 @@
 # Directory Update Log
 
+## 2026-12-14
+
+* **Update**: [Django integration](concepts/django-integration.md) — `AddEventDataIndex`, a
+  migration step that indexes one key inside event data (vk-2788).
+
 ## 2026-12-12
 
 * **Note**: released as 0.14.0. Django 5.2 is now the oldest supported release (#421), and every

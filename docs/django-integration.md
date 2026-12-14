@@ -369,6 +369,38 @@ until the batch commits, so a very large batch on a stream that live requests
 also write to makes them wait; split it into chunks of a few thousand if that
 matters.
 
+## Look up events by a key in their data
+
+A query that filters on a key inside an event's data, such as
+`StreamEntry.objects.filter(event__data__source__in=[...])`, has nothing to search
+by, so the database reads every event in the stream to find the few it wants. To
+give it an index, add `AddEventDataIndex` to a migration in your own app:
+
+```python
+from django.db import migrations
+from django_rakaia import AddEventDataIndex
+
+
+class Migration(migrations.Migration):
+    dependencies = [("django_rakaia", "0014_generation")]
+    operations = [AddEventDataIndex("source")]
+```
+
+The dependency on a `django_rakaia` migration is required: the step reads
+rakaia's event table from the migration state. Reversing the migration drops the
+index. Keep the values under the key small, such as ids: Postgres refuses an index
+entry over about 2.7 kB, and then refuses any append that would write one, on
+every stream. An event already written with a larger value makes the build fail,
+so check the existing data before adding the index. It works on Postgres only; on
+SQLite the step does nothing, either way. On a large event table, build it without blocking
+writes: `AddEventDataIndex("source", concurrently=True)` in a migration that sets
+`atomic = False`.
+
+The other way to find events quickly is a tag, given when the event is written
+(`AppendOptions(tags=[...])`) and already indexed. It suits a new stream whose
+lookup key is known up front. Events already written cannot be given a tag, so
+for history the data index is the one to use.
+
 ## Real-time SSE
 
 When a `StreamEntry` is saved, `django_rakaia.channels_signals` broadcasts
@@ -676,6 +708,31 @@ or without a savepoint per round; only both together slow down (0.063 s for the
 first 100 rounds, 0.412 s for the last). Why Postgres pays for that pairing is
 not measured here. `append_many` takes the lock once. Its statements are pinned
 by `test_append_query_cost.py::test_append_many_is_flat_in_the_batch_size`.
+
+**Indexes on event data, precisely.** `AddEventDataIndex(key)` runs
+`CREATE INDEX [CONCURRENTLY] IF NOT EXISTS rakaia_event_data_<key>` on
+`rakaia_streamevent`, over Django's own rendering of the key lookup
+(`KeyTransform(key, "data")`, which on Postgres is `data -> 'key'`), so the
+expression is the one the ORM writes and the planner can use it for `=` and `IN`
+on that key. A `->>` text lookup (`__icontains` and the like) is a different
+expression and does not use it. It adds nothing to Django's model state, as
+`RunSQL` would not, so `makemigrations` for rakaia never sees it. A concurrent
+build that failed leaves an invalid index behind; running the step again drops
+and rebuilds it. Two apps naming the same key share one index, and reversing
+either one's migration drops it; the name keeps the key's case, so `"Source"` and
+`"source"` are two indexes. The key must be a plain name (letters, digits,
+underscore). A squashed migration names the step by its module,
+`django_rakaia.operations.AddEventDataIndex`, so that path is kept. The planner
+matches the index because psycopg fills the key into the SQL on the client; a
+project that turns on psycopg's server-side binding gets a generic plan that may
+not use it. On SQLite, Django wraps the lookup in a `JSON_TYPE` test and binds the
+path in the database, so no expression index can match, and the step does nothing
+there. It still refuses `concurrently=True` inside a transaction on every
+database, so a migration missing `atomic = False` fails in SQLite tests too. Measured on 14 December 2026 on a Partisipa restore, one read of the
+newest link edge for three sources over 27,138 events: 41.9 ms with no index,
+0.13 ms with it; it built in 78 ms and takes 2.0 MB over 32,635 events. Tagging
+the same events and reading by tag took 0.12 ms, at one more statement and about
+0.6 ms per append. Covered by `tests/test_django_rakaia/test_event_data_index.py`.
 
 **A store named by dotted path, precisely.** `get_store()` runs
 `import_string` on the value, calls the result with no arguments, and checks the

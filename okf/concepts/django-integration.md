@@ -40,6 +40,14 @@ From `django_rakaia`:
   in both directions; a `RowDiff` says which side holds a row the other lacks, and rows sharing a key are counted.
 * `stream_coverage` and `manage.py check_stream_coverage` — check that a stream
   still has an event for every row of the table it is written from.
+* `AddEventDataIndex("key", concurrently=False)` — a migration step for the project's own
+  migration: an index on `data -> 'key'` in rakaia's event table, named
+  `rakaia_event_data_<key>`, so an ORM filter such as `event__data__source__in=[...]` reads a
+  few index pages instead of every event. Reversing the migration drops it. Postgres only (a
+  no-op on SQLite, where Django's JSON lookup is not an expression an index can match).
+  Values under the key must be small (an index entry is capped at about 2.7 kB).
+  `concurrently=True` builds without blocking writes and needs `atomic = False` on the
+  migration. Not part of Django's model state.
 * SSE views + Channels signals for live broadcast; the view needs a signed-in user.
 
 Settings and operator commands:
