@@ -1644,6 +1644,39 @@ $ uv run pytest tests/test_django_rakaia/test_append_and_project.py -q
 
 ---
 
+## 50. Find events by a key in their data, fast
+
+**The problem.** A query such as "the newest link for each of these submissions"
+filters on a key inside each event's data, and with nothing indexing it the
+database reads every event in the stream to answer: 42 ms per lookup on a stream
+of 27,138 events.
+
+`AddEventDataIndex` adds an index on that key from a migration in your own app;
+reversing the migration drops it:
+
+```python
+from django.db import migrations
+from django_rakaia import AddEventDataIndex
+
+
+class Migration(migrations.Migration):
+    dependencies = [("django_rakaia", "0014_generation")]
+    operations = [AddEventDataIndex("source")]
+```
+
+The same read then takes 0.13 ms. Postgres only; on SQLite the step does nothing.
+
+**See it.** No example covers it yet; the tests prove it (the Postgres ones need
+`just test-pg`):
+
+```console
+$ uv run pytest tests/test_django_rakaia/test_event_data_index.py -q
+```
+
+→ Deep dive: [Look up events by a key in their data](django-integration.md#look-up-events-by-a-key-in-their-data)
+
+---
+
 ## Where to go next
 
 - Want the reference for handlers, upcasters and drift? → [Versioned handlers](versioned-handlers.md)

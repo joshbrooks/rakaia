@@ -69,6 +69,7 @@ _EXPORTS: dict[str, str] = {
     "get_store": "django_rakaia.store",
     "reset_store_cache": "django_rakaia.store",
     "DjangoStreamStore": "django_rakaia.django_store",
+    "AddEventDataIndex": "django_rakaia.operations",
     # -- replaying ----------------------------------------------------------
     "DjangoExecutor": "django_rakaia.effect_executor",
     "DjangoProjectionReader": "django_rakaia.projection_reader",
@@ -168,6 +169,7 @@ if TYPE_CHECKING:
     from .history import materialize_history
     from .integration import get_asgi_app
     from .middleware import ProvenanceMiddleware
+    from .operations import AddEventDataIndex
     from .outcomes import DjangoOutcomeStore
     from .projection_reader import DjangoProjectionReader
     from .rebuild import GuardNotArmed, ScratchAliasNotEmpty, rebuild_and_verify
@@ -200,6 +202,7 @@ if TYPE_CHECKING:
 # literal list.
 __all__ = [
     # BEGIN generated: __all__ (edit `_EXPORTS`, then run `just exports`)
+    "AddEventDataIndex",
     "AmbientDatabaseAccess",
     "CallerTransactionOpen",
     "CursorMovedBackwards",

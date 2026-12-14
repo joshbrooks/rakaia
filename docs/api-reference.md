@@ -276,6 +276,7 @@ page is the contract.
 | Name | Import from | Signature | What it does |
 |---|---|---|---|
 | `stream_model` | `django_rakaia` | `(stream_paths: str \| collections.abc.Callable[[django.db.models.base.Model], str] \| list[str] \| collections.abc.Callable[[django.db.models.base.Model], list[str]], to_dataclass: collections.abc.Callable[[django.db.models.base.Model], typing.Any], on_delete: Optional[Literal['delete', 'update']] = 'delete', delete_to_dataclass: collections.abc.Callable[[django.db.models.base.Model], typing.Any] \| None = None) -> collections.abc.Callable[[type[django.db.models.base.Model]], type[django.db.models.base.Model]]` | Decorator to automatically stream Django model changes to stream events. |
+| `AddEventDataIndex` | `django_rakaia` | `(key: 'str', *, concurrently: 'bool' = False) -> 'None'` | Index ``data -> key`` on rakaia's event table, from the project's migration. |
 | `register_stream_event_admin` | `django_rakaia` | `(event_model_class)` | Register a concrete StreamEvent subclass with the admin. |
 | `canonical_value` | `django_rakaia` | `(model: 'type', field_name: 'str', value: 'Any', normalizers: 'tuple[Normalizer, ...]' = (<function normalize_uuid>, <function normalize_decimal>, <function normalize_temporal>)) -> 'Any'` | Coerce ``value`` into the comparable form the column stores. |
 | `DEFAULT_NORMALIZERS` | `django_rakaia` | — | — |
@@ -328,6 +329,6 @@ page is the contract.
 
 ## Appendix — coverage
 
-222 exported names across 17 sections. 194 carry a docstring; 28 do not and show `—` above.
+223 exported names across 17 sections. 195 carry a docstring; 28 do not and show `—` above.
 
 Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `MAX_CORRELATION_ID_LENGTH`, `MAX_TAG_LENGTH`, `Normalizer`, `OnDriftPolicy`, `OnErrorPolicy`, `OutcomeStatus`, `PollStatus`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `Stage`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `UpsertOutcome`, `VACUOUS`, `__version__`, `app`.
