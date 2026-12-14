@@ -213,6 +213,9 @@ No example exercises these yet — a good place to contribute a demo:
 - `StampedOffsetStore` and `OffsetGone` (offsets that answer 410 after a rebuild
   or a restore): no example serves one yet; `tests/test_rakaia/test_stamped_offsets.py`
   proves them.
+- The contracts for a store's optional abilities (`ReportsGeneration`,
+  `AdoptsGeneration`, `ListsStreams`, `KeepsGeneration`): no example writes a store of
+  its own; `tests/test_django_rakaia/test_store_abilities.py` proves them.
 - `replay_stream` (the Django convenience wrapper).
 - `DjangoExecutor(skip_unchanged=True)`.
 - `RecordingExecutor` — applying for real while keeping the effects. The demos

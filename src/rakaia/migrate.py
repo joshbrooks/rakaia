@@ -36,7 +36,15 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from .protocols import ReadableStore, StreamServerStore, WritableStore
+from .protocols import (
+    AdoptsGeneration,
+    CursorStore,
+    ListsStreams,
+    ReadableStore,
+    ReportsGeneration,
+    StreamServerStore,
+    WritableStore,
+)
 from .types import AppendOptions, StreamMessage
 
 __all__ = ["Migration", "migrate_all", "migrate_stream"]
@@ -270,11 +278,9 @@ def _is_json(content_type: str | None) -> bool:
 
 def _head_preserved(source: ReadableStore, target: WritableStore, path: str) -> bool:
     """Whether both stores report the same head, when both can be asked."""
-    get_source = getattr(source, "get_current_offset", None)
-    get_target = getattr(target, "get_current_offset", None)
-    if get_source is None or get_target is None:
+    if not (isinstance(source, CursorStore) and isinstance(target, CursorStore)):
         return False
-    return get_source(path) == get_target(path)
+    return source.get_current_offset(path) == target.get_current_offset(path)
 
 
 def _carry_generation(
@@ -295,12 +301,12 @@ def _carry_generation(
     is given one the first time it is asked, so a migrate can stamp a source
     that had none.
     """
-    get = getattr(source, "get_generation", None)
-    adopt = getattr(target, "adopt_generation", None)
-    generation = None if get is None else get(path)
+    generation = (
+        source.get_generation(path) if isinstance(source, ReportsGeneration) else None
+    )
     if generation is None:
         return
-    if adopt is None:
+    if not isinstance(target, AdoptsGeneration):
         notes.append(
             "The target store cannot take the source's stream stamp, so a "
             "consumer that has run before will report the stream as replaced and "
@@ -309,7 +315,7 @@ def _carry_generation(
             "accepted silently."
         )
         return
-    adopt(path, generation)
+    target.adopt_generation(path, generation)
 
 
 def _close_if_needed(
@@ -362,14 +368,13 @@ def migrate_all(
 ) -> list[Migration]:
     """Copy every stream `source` can list, in listing order.
 
-    Listing is not part of any store protocol — `WritableStore` describes one
-    stream at a time — so this needs a source that happens to offer
-    `list_paths()`. Both stores in this package do. A source that does not is a
+    `WritableStore` describes one stream at a time, so this needs a source that
+    is also `ListsStreams`. Every store in this package but the stamped-offset
+    wrapper is. A source that does not is a
     clear failure here rather than an empty result, which would read as "there
     was nothing to move".
     """
-    list_paths = getattr(source, "list_paths", None)
-    if list_paths is None:
+    if not isinstance(source, ListsStreams):
         raise TypeError(
             f"{type(source).__name__} cannot list its streams, so there is "
             f"nothing for migrate_all to iterate. Copy known paths with "
@@ -377,5 +382,5 @@ def migrate_all(
         )
     return [
         migrate_stream(source, target, path, batch_size=batch_size)
-        for path in list_paths()
+        for path in source.list_paths()
     ]

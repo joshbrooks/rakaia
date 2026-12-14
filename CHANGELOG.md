@@ -15,6 +15,12 @@ runnable demo for each.
   the protocol app takes it from settings, like its other limits, when `get_asgi_app()` is
   called without `options`. As an environment variable it is read too, ahead of the older
   unprefixed `LONG_POLL_TIMEOUT`, so the name matches rakaia's other variables.
+- **The optional abilities of a store are named contracts.** `ReportsGeneration`,
+  `AdoptsGeneration` and `ListsStreams` (and `KeepsGeneration` for a consumer's cursor
+  store) describe `get_generation`, `adopt_generation`, `list_paths` and the cursor
+  store's stamp methods, which rakaia used to look up by name. A store that has the
+  methods qualifies without changing; a type checker can now see whether yours does.
+  See [Write your own store](docs/write-your-own-store.md).
 
 ### Changed
 

@@ -19,7 +19,7 @@ from dataclasses import replace
 from typing import Any
 
 from .offsets import MAX_OFFSET_LENGTH, after, is_syntactically_valid
-from .protocols import SignalsNewMessages, StreamServerStore
+from .protocols import ReportsGeneration, SignalsNewMessages, StreamServerStore
 from .types import (
     AppendOptions,
     AppendResult,
@@ -61,12 +61,9 @@ class StampedOffsetStore:
     def __init__(
         self, store: StreamServerStore, *, stamp: Callable[[str], str]
     ) -> None:
-        generation: Callable[[str], str | None] | None = getattr(
-            store, "get_generation", None
-        )
-        if generation is None:
+        if not isinstance(store, ReportsGeneration):
             raise TypeError(f"{type(store).__name__} has no get_generation")
-        self._generation = generation
+        self._generation = store.get_generation
         self.store = store
         self.stamp = stamp
 

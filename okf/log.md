@@ -5,6 +5,9 @@
 * **Update**: [Django integration](concepts/django-integration.md) — `RAKAIA_LONG_POLL_TIMEOUT`, how
   long a caught-up long-poll waits, read from settings like the other protocol-app limits, and from
   the environment ahead of the older `LONG_POLL_TIMEOUT`.
+* **Update**: [Protocol & streams](concepts/protocol-and-streams.md) — `ReportsGeneration`,
+  `AdoptsGeneration`, `ListsStreams` and `KeepsGeneration`, the optional store abilities as
+  contracts (ADR 0010).
 
 ## 2026-12-14
 

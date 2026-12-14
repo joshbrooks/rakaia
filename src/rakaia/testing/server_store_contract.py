@@ -32,7 +32,7 @@ import inspect
 import json
 
 from rakaia.live_read import LiveRead
-from rakaia.protocols import StreamServerStore
+from rakaia.protocols import ListsStreams, StreamServerStore
 from rakaia.types import (
     AppendOptions,
     ContentTypeMismatch,
@@ -934,9 +934,8 @@ class ServerStoreContract:
             store.create("t", expires_at="2099-01-01T00:00:00Z")
         assert store.get("s") is None and store.get("t") is None
         # A refused create leaves nothing behind that a store lists (#404).
-        list_paths = getattr(store, "list_paths", None)
-        if list_paths is not None:
-            assert list(list_paths()) == []
+        if isinstance(store, ListsStreams):
+            assert store.list_paths() == []
 
     def test_a_stream_given_an_expiry_earlier_never_expires(self, store):
         import time

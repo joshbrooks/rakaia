@@ -36,6 +36,9 @@ RAKAIA_PUBLIC = {
     "ReadableStore",
     "StreamServerStore",
     "TaggedReads",
+    "ReportsGeneration",
+    "AdoptsGeneration",
+    "ListsStreams",
     "WritableStore",
     # envelope / provenance
     "append_if_changed",
@@ -174,6 +177,7 @@ RAKAIA_PUBLIC = {
     # the consumer that holds the loop's wiring so recording cannot be omitted
     "Consumer",
     "ConsumerCursorStore",
+    "KeepsGeneration",
     "InMemoryConsumerCursorStore",
     "decode_outcome",
     "encode_outcome",

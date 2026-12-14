@@ -42,6 +42,9 @@ page is the contract.
 | `WritableStore` | `rakaia` | `(*args, **kwargs)` | A store the event-sourcing framework both writes to and reads from. |
 | `StreamServerStore` | `rakaia` | `(*args, **kwargs)` | A store that can back a Durable Streams **protocol server**. |
 | `TaggedReads` | `rakaia` | `(*args, **kwargs)` | An optional extra for a store that can return the events carrying given tags. |
+| `ReportsGeneration` | `rakaia` | `(*args, **kwargs)` | An optional extra for a store that stamps each creation of a stream. |
+| `AdoptsGeneration` | `rakaia` | `(*args, **kwargs)` | An optional extra for a store that can take another store's stream stamp. |
+| `ListsStreams` | `rakaia` | `(*args, **kwargs)` | An optional extra for a store that can list every stream it holds. |
 | `append_event` | `django_rakaia` | `(store: 'WritableStore', stream_path: 'str', payload: 'dict[str, Any]', *, label: 'str', actor: 'Any' = None, event_ts: 'float \| None' = None, metadata: 'dict[str, Any] \| None' = None, tags: 'Sequence[str]' = (), correlation_id: 'str \| None' = None) -> 'AppendResult'` | Append one enveloped event to ``stream_path``, creating the stream if absent. |
 | `append_if_changed` | `rakaia` | `(store: 'Any', path: 'str', data: 'bytes', *, current: 'Any', options: 'AppendOptions \| None' = None, snapshot_of: 'Callable[[dict[str, Any]], Any] \| None' = None) -> 'bool'` | Append `data` to `path` only if its snapshot differs from `current`. |
 | `seed_stream` | `rakaia` | `(path: 'str', events: 'Iterable[SeedEvent]' = (), *, store: 'S \| None' = None, encoder: 'type[json.JSONEncoder] \| None' = None) -> 'S \| StreamStore'` | Create ``path`` and append ``events`` to it, in list order. |
@@ -241,6 +244,7 @@ page is the contract.
 | `django_consumer` | `django_rakaia` | `(store: 'CursorStore', path: 'str', name: 'str', *, using: 'str \| None' = None, subject_of: 'Callable[[StreamMessage], str] \| None' = None, sequence_of: 'Callable[[StreamMessage], str] \| None' = None) -> 'DjangoConsumer'` | A consumer of `path`, named `name`, keeping both its cursor and its outcomes in the database. |
 | `DjangoConsumer` | `django_rakaia` | `(store: 'CursorStore', path: 'str', name: 'str', cursors: 'ConsumerCursorStore', outcomes: 'OutcomeStore', subject_of: 'Callable[[StreamMessage], str] \| None' = None, sequence_of: 'Callable[[StreamMessage], str] \| None' = None, transient: 'tuple[type[BaseException], ...] \| None' = (<class 'django.db.utils.OperationalError'>, <class 'django.db.utils.InterfaceError'>)) -> None` | A `Consumer` that checks the caller has no transaction open and, with `DjangoConsumerCursorStore`, runs one worker at a time per ``(consumer, stream)``. |
 | `ConsumerCursorStore` | `rakaia` | `(*args, **kwargs)` | Somewhere to keep a consumer's cursor between runs. |
+| `KeepsGeneration` | `rakaia` | `(*args, **kwargs)` | An optional extra for a `ConsumerCursorStore`: the stream's stamp, kept beside the cursor and keyed the same way. |
 | `InMemoryConsumerCursorStore` | `rakaia` | `() -> 'None'` | Cursors in a dict: the reference `ConsumerCursorStore`, for tests and demos. |
 | `DjangoConsumerCursorStore` | `django_rakaia` | `(*, using: 'str \| None' = None) -> 'None'` | A `ConsumerCursorStore` over the ``ConsumerCursor`` table. |
 | `CallerTransactionOpen` | `django_rakaia` | — | Raised when a run is started inside a transaction the caller opened. |
@@ -329,6 +333,6 @@ page is the contract.
 
 ## Appendix — coverage
 
-223 exported names across 17 sections. 195 carry a docstring; 28 do not and show `—` above.
+227 exported names across 17 sections. 199 carry a docstring; 28 do not and show `—` above.
 
 Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `MAX_CORRELATION_ID_LENGTH`, `MAX_TAG_LENGTH`, `Normalizer`, `OnDriftPolicy`, `OnErrorPolicy`, `OutcomeStatus`, `PollStatus`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `Stage`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `UpsertOutcome`, `VACUOUS`, `__version__`, `app`.
