@@ -9,6 +9,8 @@ runnable demo for each.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-14
+
 ### Added
 
 - **`django_rakaia.append_and_project` writes an event and its rows together.** It appends
