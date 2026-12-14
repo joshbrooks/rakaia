@@ -127,10 +127,15 @@ def broadcast_entries(stream_id: str, entries: Sequence[StreamEntry]) -> None:
     using = entries[0]._state.db
     frames = [_frame(stream_id, entry) for entry in entries]
 
-    def _send() -> None:
-        send = async_to_sync(channel_layer.group_send)
+    # One `async_to_sync` for the whole batch, not one per frame: outside a
+    # running loop each call starts and closes an event loop of its own, which
+    # was most of what a 3,000-event batch cost (vk-2786).
+    async def _send_all() -> None:
         for frame in frames:
-            send(group_name, frame)
+            await channel_layer.group_send(group_name, frame)
+
+    def _send() -> None:
+        async_to_sync(_send_all)()
 
     transaction.on_commit(_send, using=using)
 
