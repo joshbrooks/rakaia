@@ -21,7 +21,8 @@ runnable demo for each.
   gains an index on that key, so a query filtering on it stops reading every event.
   On a restore with 27,138 events in one stream, one such read went from 42 ms to 0.13 ms.
   Postgres only; it does nothing on SQLite. Reversing the migration drops it, and
-  `concurrently=True` builds it without blocking writes. See
+  `concurrently=True` builds it without blocking writes. It analyses the event table
+  after building, so the planner has statistics for the index from the start. See
   [Look up events by a key in their data](docs/django-integration.md#look-up-events-by-a-key-in-their-data).
 
 ### Changed

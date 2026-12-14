@@ -130,9 +130,8 @@ class TestOnPostgres:
             [(b'{"source": "s%d", "n": %d}' % (n % 50, n), None) for n in range(500)],
         )
         _run(AddEventDataIndex("source"), forwards=True)
-        with connection.cursor() as cursor:
-            cursor.execute("ANALYZE rakaia_streamevent")
-            cursor.execute("ANALYZE rakaia_streamentry")
+        # No ANALYZE by hand. This test shows the index *can* be used (seqscan is
+        # off below); test_the_planner_can_use_it_straight_away guards the step's own.
         # The event table on its own: whether Postgres prefers this index to
         # walking a stream's entries depends on their sizes, but whether it *can*
         # use it depends only on the expression matching the ORM's.
@@ -146,6 +145,19 @@ class TestOnPostgres:
             plan = "\n".join(row[0] for row in cursor.fetchall())
         assert NAME in plan, plan
         assert len(list(query)) == 20
+
+    def test_the_planner_can_use_it_straight_away(self) -> None:
+        """An expression has no statistics until its table is analysed, and
+        without them the planner passes the index by, so the step analyses."""
+        store = DjangoStreamStore()
+        store.create("relations")
+        store.append_many(
+            "relations", [(b'{"source": "s%d"}' % n, None) for n in range(50)]
+        )
+        _run(AddEventDataIndex("source"), forwards=True)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT count(*) FROM pg_stats WHERE tablename = %s", [NAME])
+            assert cursor.fetchone() == (1,)
 
     def test_running_it_twice_is_harmless(self) -> None:
         _run(AddEventDataIndex("source"), forwards=True)
