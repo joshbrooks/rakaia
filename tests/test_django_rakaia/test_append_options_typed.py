@@ -51,7 +51,6 @@ def test_append_many_takes_append_options(store: type) -> None:
     [
         (append_if_changed, "options"),
         (append_and_project, "options"),
-        (decide_append, "options"),
         (tags_and_correlation, "options"),
     ],
     ids=lambda v: getattr(v, "__name__", v),
@@ -61,3 +60,9 @@ def test_helpers_take_append_options(fn: object, param: str) -> None:
     # `context` imports `AppendOptions` for type checking only.
     hints = get_type_hints(fn, localns={"AppendOptions": AppendOptions})
     assert hints[param] == AppendOptions | None
+
+
+def test_deciding_one_append_takes_options_already_filled_in() -> None:
+    # `plan_appends` stands in a default for an item with no options, so the rule
+    # itself is never handed None.
+    assert get_type_hints(decide_append)["options"] is AppendOptions

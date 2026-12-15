@@ -170,7 +170,7 @@ class AppendVerdict:
 
 def decide_append(
     facts: StreamFacts,
-    options: AppendOptions | None,
+    options: AppendOptions,
     *,
     producer_state: ProducerState | None = None,
     now: float,
@@ -181,10 +181,9 @@ def decide_append(
     `producer_state` is the last known state for ``options.producer_id`` — the one
     fact the caller must look up, since only the store knows where it lives.
     """
-    opts = options if options is not None else _NO_OPTIONS
-    producer_id = opts.producer_id
-    producer_epoch = opts.producer_epoch
-    producer_seq = opts.producer_seq
+    producer_id = options.producer_id
+    producer_epoch = options.producer_epoch
+    producer_seq = options.producer_seq
 
     # 1. Closed — including the idempotent re-send of the closing append.
     if facts.closed:
@@ -206,7 +205,7 @@ def decide_append(
         )
 
     # 2. Content type.
-    provided_ct = opts.content_type
+    provided_ct = options.content_type
     if (
         provided_ct
         and facts.content_type
@@ -234,7 +233,7 @@ def decide_append(
     # 4. Stream-Seq monotonicity. The values are opaque strings and `<=` on
     #    `str` is Python's byte-wise lexicographic comparison, which is exactly
     #    what the protocol asks for — no numeric interpretation anywhere.
-    seq = opts.seq
+    seq = options.seq
     if seq is not None and facts.last_seq is not None and seq <= facts.last_seq:
         raise SequenceConflict(f"Sequence conflict: {seq} <= {facts.last_seq}")
 

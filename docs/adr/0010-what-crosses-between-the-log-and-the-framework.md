@@ -6,8 +6,8 @@
 - **Deciders:** rakaia maintainers
 - **Related:** [ADR 0002](./0002-framework-vs-protocol-server-boundary.md) (where the
   line is), [ADR 0007](./0007-an-outcome-is-recorded-where-the-cursor-is-committed.md),
-  [ADR 0009](./0009-projecting-as-you-append.md); issues #287, #297, #408;
-  `docs/research/2026-12-07-wake-consumers-with-django-tasks.md`.
+  [ADR 0009](./0009-projecting-as-you-append.md); issues #287, #297, #408; a research
+  note on waking consumers with Django Tasks, not yet published.
 
 ## Context
 
@@ -147,9 +147,10 @@ stream split an array into several.
 
 **Item 6, abilities found by name.** `get_generation` (`subscription.generation_of`,
 `StampedOffsetStore.__init__`, `migrate`), `load_generation` / `commit_generation`
-(`Consumer.run`), `adopt_generation`, `get_current_offset` and `list_paths`
-(`migrate`), and the `using` attribute (`django_rakaia.consumer`). Already contracts:
-`TaggedReads`, `SignalsNewMessages`, `CursorStore`, `OutcomeStore`.
+(`Consumer.run`), `adopt_generation` and `list_paths` (`migrate`), and the `using`
+attribute (`django_rakaia.consumer`). Already contracts: `TaggedReads`,
+`SignalsNewMessages`, `CursorStore` (`get_current_offset`, which `migrate` nonetheless
+looks up by name), `OutcomeStore`.
 
 **Item 7, after-commit listeners.** `django_store.write_events` calls `_publish`
 (channels broadcast, which defers to `transaction.on_commit`) and `notify_readers`
@@ -163,8 +164,8 @@ enqueue "next to the live broadcast the append already sends on commit".
   read-only properties built from the existing fields, so nothing that reads or writes
   those fields changes; `PlannedWrite` and `NewEvent` hold one. *Recommended*: it adds
   one name, breaks nothing that reads these fields, and gives #287 (event id,
-  causation, schema version) one place to land. *Chosen.* Building a `PlannedWrite` from the five separate fields stops
-  working; accepted without a deprecation step (Josh, 2026-12-15), because rakaia's only
+  causation, schema version) one place to land. *Chosen.* Building a `PlannedWrite`
+  from the five separate fields stops working; accepted without a deprecation step (Josh, 2026-12-15), because rakaia's only
   known consumer does not build one.
 - **B. Move the fields** off `StreamMessage` and `AppendOptions` into the value. Cleaner,
   but every consumer that reads `msg.label` breaks, for a tidiness gain.
