@@ -72,6 +72,7 @@ nav = [
             { "ADR 0006 — Changing a backend is a copy" = "adr/0006-changing-backends-is-a-copy.md" },
             { "ADR 0007 — Where an outcome is recorded" = "adr/0007-an-outcome-is-recorded-where-the-cursor-is-committed.md" },
             { "ADR 0009 — Projecting as you append" = "adr/0009-projecting-as-you-append.md" },
+            { "ADR 0010 — What crosses between the log and the framework" = "adr/0010-what-crosses-between-the-log-and-the-framework.md" },
         ] },
     ] },
     { "Look it up" = [
