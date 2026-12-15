@@ -574,7 +574,7 @@ class StreamEntry(models.Model):
 
 
 class ConsumerCursor(models.Model):
-    """A durable per-consumer watermark over a stream.
+    """A durable per-consumer cursor over a stream.
 
     One row per ``(consumer_id, stream_path)`` holding the last offset that
     consumer applied. It is the streams-native replacement for a hand-rolled

@@ -22,6 +22,14 @@ runnable demo for each.
   protocol server module loads.** Setting the variable after that used to be ignored
   without a word. The variable still works and still defaults to 3 seconds; a value that
   is not a number now stops the server starting with an error naming the variable.
+- **A store's `append` and `append_many` say they take `AppendOptions`.** The store
+  protocol, the file store, the Django store, the stamped-offset wrapper,
+  `append_if_changed` and `append_and_project` typed their options as `Any`; they now
+  say `AppendOptions | None`, as the in-memory store already did, and a type checker
+  now flags options that are not one. Options built with `AppendOptions(...)` behave as
+  before; an object that only looks like one and lacks some of its fields now raises
+  `AttributeError`, where a missing field used to be read as unset. A store of your own
+  still satisfies the protocol if its `append` takes `Any`.
 
 ## [0.15.0] - 2026-12-14
 

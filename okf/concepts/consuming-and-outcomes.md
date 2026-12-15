@@ -26,7 +26,7 @@ Two orderings are load-bearing and neither is enforceable from inside the loop.
 The record is written *outside* whatever transaction the apply used, because a
 record written inside rolls back with the batch whose failure it exists to
 record. And the position is committed *last, per message*, which is what makes
-`on_error="halt"` mean anything: the watermark stays below the event that failed,
+`on_error="halt"` mean anything: the cursor stays below the event that failed,
 so the event is still pending. Redelivery is expected either way, so **an apply
 must be idempotent**.
 

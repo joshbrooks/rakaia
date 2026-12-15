@@ -39,7 +39,7 @@ Expected output on Postgres:
 
 [2] FORWARD ONLY — try to move the cursor back:
     ...
-    → the rewind raised and wrote nothing: the watermark cannot go back over applied events ✓
+    → the rewind raised and wrote nothing: the cursor cannot go back over applied events ✓
 
 [3] RESUME — append five events and poll from the cursor:
     log now holds 205 events; cursor at <monotonic offset>; poll status advanced

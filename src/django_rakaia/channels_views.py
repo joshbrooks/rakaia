@@ -36,7 +36,7 @@ async def stream_events_sse(_request: Any, stream_id: str) -> Any:
 
     A `Last-Event-ID` this store never issued is refused with a 400 rather
     than resumed. `int()` would read the in-memory store's compound
-    `{seq}_{byte}` offset as an unrelated number and resume in the wrong
+    `{read_seq}_{byte}` offset as an unrelated number and resume in the wrong
     place, and the old `except ValueError: 0` fallback turned an unparseable
     resume token into a silent full replay — a client that believes it is
     resuming would be handed duplicates it has already processed. Failing the

@@ -644,7 +644,9 @@ class DjangoStreamStore:
                 producer_result=verdict.producer_result,
             )
 
-    def append(self, path: str, data: bytes, options: Any = None) -> AppendResult:
+    def append(
+        self, path: str, data: bytes, options: AppendOptions | None = None
+    ) -> AppendResult:
         """Append one event: a batch of one. See `append_many`."""
         return self.append_many(path, [(data, options)])[0]
 
@@ -799,7 +801,7 @@ class DjangoStreamStore:
         )
 
     def append_many(
-        self, path: str, events: Iterable[tuple[bytes, Any]]
+        self, path: str, events: Iterable[tuple[bytes, AppendOptions | None]]
     ) -> list[AppendResult]:
         """Append an ordered batch in ONE transaction, returning one result per
         item in input order.
@@ -832,7 +834,7 @@ class DjangoStreamStore:
             producer_ids = {
                 pid
                 for _d, o in items
-                if (pid := getattr(o, "producer_id", None)) is not None
+                if o is not None and (pid := o.producer_id) is not None
             }
             plan = plan_appends(
                 self._facts(stream),

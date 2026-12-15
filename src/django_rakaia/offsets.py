@@ -29,7 +29,7 @@ def parse_offset(offset: str) -> int:
 
     Strict on purpose, and `PLAIN` is what makes it so. `int()` alone would
     accept far more than this store ever issues — it treats underscores as digit
-    separators, so the in-memory store's compound `{seq}_{byte}` offset parses
+    separators, so the in-memory store's compound `{read_seq}_{byte}` offset parses
     cleanly into an unrelated number, and a resume read would quietly return the
     wrong window instead of failing.
 

@@ -80,7 +80,7 @@ def history_effects(
     string/char column): it is stable and never renumbered, matching the RFC's
     "audit keyed by (stream, offset)". Do **not** parse it with ``int()`` — an
     offset is opaque and its format is store-specific (the in-memory store's is a
-    compound ``{seq}_{byte}`` string, not an integer); see the `ReadableStore`
+    compound ``{read_seq}_{byte}`` string, not an integer); see the `ReadableStore`
     offset contract.
 
     Args:

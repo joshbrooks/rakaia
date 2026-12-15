@@ -20,11 +20,11 @@ of scope *here* only because they belong to the protocol-server surface
 contract, not an absent one.
 
 What remains genuinely backend-specific is the offset *format* (compound
-`{seq}_{byte}` vs zero-padded int) — and, because of it, each store rejects the
+`{read_seq}_{byte}` vs zero-padded int) — and, because of it, each store rejects the
 other's offsets with `InvalidOffset` rather than resolving them to some
 position of its own.
 
-The offset **format** stays backend-specific (the compound `{seq}_{byte}` vs
+The offset **format** stays backend-specific (the compound `{read_seq}_{byte}` vs
 zero-padded int divergence above) — the protocol mandates opacity, not one
 format (§6). What *is* now contract, asserted here for both stores, is the
 offset **behaviour**: opaque, lexicographically sortable, strictly increasing

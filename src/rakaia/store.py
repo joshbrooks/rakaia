@@ -68,7 +68,7 @@ class StreamStore:
         # permanently empty there, which made it a lie in the shared type.
         self._messages: dict[str, list[StreamMessage]] = {}
         self._notify_events: dict[str, asyncio.Event] = {}
-        # Highest read_seq (offset generation) ever retired at a path, so a
+        # Highest read_seq (how often the path was recreated) ever retired at a path, so a
         # recreate issues offsets strictly greater than any prior one (#34).
         self._retired_seq: dict[str, int] = {}
         # The last `event_ts` this store stamped on each path, so its own stamps
@@ -152,10 +152,9 @@ class StreamStore:
             return existing
 
         now = time.time()
-        # Recreating a path resumes the read_seq (offset generation) above the
-        # one it last retired, so offsets stay globally monotonic across
-        # delete+recreate (#34). A never-seen path starts at the canonical
-        # INITIAL_OFFSET (generation 0).
+        # Recreating a path resumes the read_seq above the one it last retired,
+        # so offsets stay globally monotonic across delete+recreate (#34). A
+        # never-seen path starts at the canonical INITIAL_OFFSET (read_seq 0).
         prior = self._retired_seq.get(path)
         initial_offset = (
             COMPOUND.first() if prior is None else COMPOUND.render(prior + 1, 0)
@@ -211,7 +210,7 @@ class StreamStore:
         stream_rules.check_delete(path, permanent=self.permanent, force=force)
         self._cancel_notify(path)
         if path in self._streams:
-            # Remember the retired generation so a recreate at this path
+            # Remember the retired read_seq so a recreate at this path
             # resumes above it (globally monotonic offsets, #34).
             read_seq = int(self._streams[path].current_offset.split("_")[0])
             self._retired_seq[path] = max(self._retired_seq.get(path, -1), read_seq)
@@ -279,7 +278,7 @@ class StreamStore:
         producer_ids = {
             pid
             for _d, o in items
-            if (pid := getattr(o, "producer_id", None)) is not None
+            if o is not None and (pid := o.producer_id) is not None
         }
         plan = plan_appends(
             StreamFacts(
@@ -556,7 +555,7 @@ class StreamStore:
     def _check_offset(offset: str) -> None:
         """Reject an offset this store did not issue.
 
-        Offsets here are compound `{seq}_{byte}` tokens and are compared
+        Offsets here are compound `{read_seq}_{byte}` tokens and are compared
         lexicographically, which quietly does the wrong thing with a foreign
         one: the durable store's plain integer sorts *above* every offset this
         store emits, so a resume read returns nothing and the client is told it

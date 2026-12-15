@@ -15,7 +15,7 @@ Not named `test_*`, so pytest collects it only via the backend subclasses.
 to open `store_contract.py`.** Close, TTL, Stream-Seq and producer fencing were
 described there as concerns the durable store would never model. They are
 modelled now, and asserted here for both. What remains genuinely
-backend-specific is only the offset *format* (compound `{seq}_{byte}` vs
+backend-specific is only the offset *format* (compound `{read_seq}_{byte}` vs
 zero-padded int) — the protocol mandates opacity, not one format (§6).
 
 Nothing in this file is permitted a per-backend answer. It briefly was: whether

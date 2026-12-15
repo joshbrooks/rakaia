@@ -190,7 +190,7 @@ Following these steps implements the full plan: Durable Streams’ TypeScript cl
 
 An offset is an **opaque, lexicographically-sortable** resume token (Durable Streams protocol §6, and the `ReadableStore` contract on the Python side). Persist and compare it accordingly:
 
-- **Store it as a string**, verbatim. Its byte format is server/store-specific (a compound `{seq}_{byte}` string on the in-memory store, a zero-padded integer on the durable Django store) and may change — never assume one shape.
+- **Store it as a string**, verbatim. Its byte format is server/store-specific (a compound `{read_seq}_{byte}` string on the in-memory store, a zero-padded integer on the durable Django store) and may change — never assume one shape.
 - **Never parse or do arithmetic on it.** No `parseInt(offset)`, no `offset - N`. To prune history, compare stored offsets lexicographically (`offset < keepFrom`) or track your own retained-count/age — do not subtract offsets.
 - **Order by string comparison.** Because offsets sort lexicographically, `a < b` (plain string compare) is a valid "a is earlier than b" *within one stream*.
 

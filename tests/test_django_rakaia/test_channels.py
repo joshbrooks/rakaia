@@ -250,7 +250,7 @@ class TestChannelLayerSSEViews:
         """A ``Last-Event-ID`` this store never issued must not resume.
 
         ``int("0_5")`` is 5 in Python, so the in-memory store's compound
-        ``{seq}_{byte}`` offset parses into an unrelated resume point; a
+        ``{read_seq}_{byte}`` offset parses into an unrelated resume point; a
         foreign offset that does not parse at all used to fall back to 0 and
         replay the whole stream. Both are wrong: refuse instead.
         """

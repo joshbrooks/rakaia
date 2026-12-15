@@ -130,6 +130,9 @@ from .types import (
     SequenceConflict,
 )
 
+#: What an append with no options is decided as. Only ever read.
+_NO_OPTIONS = AppendOptions()
+
 
 @dataclass(frozen=True)
 class StreamFacts:
@@ -167,7 +170,7 @@ class AppendVerdict:
 
 def decide_append(
     facts: StreamFacts,
-    opts: Any,
+    options: AppendOptions,
     *,
     producer_state: ProducerState | None = None,
     now: float,
@@ -175,12 +178,12 @@ def decide_append(
     """Decide whether this append may be written. See the module docstring for
     the ordering and why it matters.
 
-    `producer_state` is the last known state for ``opts.producer_id`` — the one
+    `producer_state` is the last known state for ``options.producer_id`` — the one
     fact the caller must look up, since only the store knows where it lives.
     """
-    producer_id = getattr(opts, "producer_id", None)
-    producer_epoch = getattr(opts, "producer_epoch", None)
-    producer_seq = getattr(opts, "producer_seq", None)
+    producer_id = options.producer_id
+    producer_epoch = options.producer_epoch
+    producer_seq = options.producer_seq
 
     # 1. Closed — including the idempotent re-send of the closing append.
     if facts.closed:
@@ -202,7 +205,7 @@ def decide_append(
         )
 
     # 2. Content type.
-    provided_ct = getattr(opts, "content_type", None)
+    provided_ct = options.content_type
     if (
         provided_ct
         and facts.content_type
@@ -230,7 +233,7 @@ def decide_append(
     # 4. Stream-Seq monotonicity. The values are opaque strings and `<=` on
     #    `str` is Python's byte-wise lexicographic comparison, which is exactly
     #    what the protocol asks for — no numeric interpretation anywhere.
-    seq = getattr(opts, "seq", None)
+    seq = options.seq
     if seq is not None and facts.last_seq is not None and seq <= facts.last_seq:
         raise SequenceConflict(f"Sequence conflict: {seq} <= {facts.last_seq}")
 
@@ -372,8 +375,9 @@ def plan_appends(
 
     verdicts: list[AppendVerdict] = []
     writes: list[PlannedWrite | None] = []
-    for opts, data in zip(items, payloads, strict=True):
-        producer_id = getattr(opts, "producer_id", None)
+    for item, data in zip(items, payloads, strict=True):
+        opts = item if item is not None else _NO_OPTIONS
+        producer_id = opts.producer_id
         verdict = decide_append(
             StreamFacts(
                 closed=closed,
@@ -399,20 +403,20 @@ def plan_appends(
         # refuses the whole batch with nothing written, on every backend.
         stored = split_payload(facts.content_type, data)
         tags, correlation_id = tags_and_correlation(opts)
-        item_closes = bool(getattr(opts, "close", False))
+        item_closes = opts.close
         writes.append(
             PlannedWrite(
                 payloads=tuple(stored),
-                label=getattr(opts, "label", "") or "",
-                metadata=merge_provenance(getattr(opts, "metadata", None)),
+                label=opts.label or "",
+                metadata=merge_provenance(opts.metadata),
                 tags=tags,
                 correlation_id=correlation_id,
-                event_ts=getattr(opts, "event_ts", None),
+                event_ts=opts.event_ts,
                 close=item_closes,
             )
         )
 
-        seq = getattr(opts, "seq", None)
+        seq = opts.seq
         if seq is not None:
             last_seq = seq
         if producer_id is not None and isinstance(
@@ -432,8 +436,8 @@ def plan_appends(
             if producer_id is not None:
                 closed_by = ClosedBy(
                     producer_id=producer_id,
-                    epoch=getattr(opts, "producer_epoch", None) or 0,
-                    seq=getattr(opts, "producer_seq", None) or 0,
+                    epoch=opts.producer_epoch or 0,
+                    seq=opts.producer_seq or 0,
                 )
 
     return AppendPlan(

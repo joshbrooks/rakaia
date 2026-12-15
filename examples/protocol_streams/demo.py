@@ -176,7 +176,7 @@ def section_subscriber_cursors(store: StreamStore) -> None:
     assert p1.status == "fresh"
     assert [json.loads(m.data)["n"] for m in p1.messages] == [1, 2]
 
-    # Persist the watermark, poll again with nothing new -> `caught_up`.
+    # Persist the cursor, poll again with nothing new -> `caught_up`.
     p2 = poll(store, path, cursor=p1.cursor)
     assert p2.status == "caught_up" and p2.messages == []
 

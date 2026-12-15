@@ -7,7 +7,7 @@ re-deliver.
 
 It opens no transaction of its own and must not be called from inside one of the
 caller's: the consumer refuses to start there, because the outcome and the
-watermark would roll back with it.
+cursor would roll back with it.
 """
 
 from __future__ import annotations

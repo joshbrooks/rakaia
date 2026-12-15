@@ -1,8 +1,8 @@
 """Durable per-consumer cursors backed by the ``ConsumerCursor`` model.
 
 Thin persistence layer over `rakaia.subscription.poll`: load a consumer's stored
-watermark, poll the stream for the delta, and — after the caller has applied the
-messages — commit the new watermark. Splitting poll from commit keeps delivery
+cursor, poll the stream for the delta, and — after the caller has applied the
+messages — commit the new cursor. Splitting poll from commit keeps delivery
 **at-least-once**: a crash between applying and committing re-delivers the batch
 rather than skipping it.
 
@@ -10,7 +10,7 @@ rather than skipping it.
 read the same cursor and apply the same events twice. `django_consumer` holds a
 lock on the cursor row for the whole pass (`locked_cursor`), so a second worker
 waits for the first to finish. `commit_cursor` is also forward-only, so a worker
-that somehow gets past the lock cannot move the watermark back over events that
+that somehow gets past the lock cannot move the cursor back over events that
 were already applied.
 """
 
@@ -34,9 +34,9 @@ _NO_POSITION = ""
 
 
 class CursorMovedBackwards(RuntimeError):
-    """Raised when a commit would put the watermark behind where it already is.
+    """Raised when a commit would put the cursor behind where it already is.
 
-    Events at or below the committed position have been applied, and moving back
+    Events at or below the committed cursor have been applied, and moving back
     over them applies them again, so nothing is written. Two workers under one
     consumer name is the usual cause. To start over deliberately, after a
     rebuild, delete the consumer's ``ConsumerCursor`` row.
@@ -86,7 +86,7 @@ def commit_cursor(
     using: str | None = None,
     generation: str | None = None,
 ) -> None:
-    """Persist `offset` as the consumer's watermark for `stream_path`.
+    """Persist `offset` as the consumer's cursor for `stream_path`.
 
     Call this only **after** the polled messages have been applied. ``using``
     names a database alias, as it does on the stores; the default alias is the
