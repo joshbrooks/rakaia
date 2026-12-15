@@ -1,5 +1,11 @@
 # Directory Update Log
 
+## 2026-12-15
+
+* **Update**: [Django integration](concepts/django-integration.md) — `RAKAIA_LONG_POLL_TIMEOUT`, how
+  long a caught-up long-poll waits, read from settings like the other protocol-app limits, and from
+  the environment ahead of the older `LONG_POLL_TIMEOUT`.
+
 ## 2026-12-14
 
 * **Note**: released as 0.15.0. `append_and_project` writes an event and fills its tables in one

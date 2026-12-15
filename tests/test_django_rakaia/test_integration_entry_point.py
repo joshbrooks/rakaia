@@ -191,3 +191,26 @@ class TestSettingsReachTheServer:
             )
         assert response.status_code == 200
         assert time.monotonic() - started < 3
+
+    async def test_long_poll_timeout_setting_ends_a_caught_up_long_poll(
+        self, settings, given_store: StreamStore
+    ) -> None:
+        """The default wait is 3 s, so a reply well under that came from the setting."""
+        settings.RAKAIA_LONG_POLL_TIMEOUT = 0.2
+        async with _client(get_asgi_app(store=given_store)) as client:
+            await client.put("/s", headers=JSON)
+            started = time.monotonic()
+            response = await asyncio.wait_for(
+                client.get("/s?offset=now&live=long-poll"), timeout=5
+            )
+        assert response.status_code == 204
+        assert time.monotonic() - started < 2
+
+    async def test_a_set_long_poll_setting_ignores_a_bad_environment_value(
+        self, settings, monkeypatch: pytest.MonkeyPatch, given_store: StreamStore
+    ) -> None:
+        """The setting decides on its own: the environment is not read, so a
+        stale value there cannot stop the server starting."""
+        settings.RAKAIA_LONG_POLL_TIMEOUT = 0.2
+        monkeypatch.setenv("LONG_POLL_TIMEOUT", "abc")
+        get_asgi_app(store=given_store)

@@ -66,7 +66,10 @@ Settings and operator commands:
 * `RAKAIA_ALLOWED_ORIGINS` — the CORS origin list for the protocol app; default `["*"]`.
 * `RAKAIA_MAX_BODY_BYTES` — largest create or append body, default 8 MiB, over it `413`.
 * `RAKAIA_SSE_MAX_SECONDS` — closes each live SSE connection on a timer, default 60.
-  All four apply when `get_asgi_app()` is called without `options`.
+* `RAKAIA_LONG_POLL_TIMEOUT` — how long a caught-up long-poll waits before `204`, in
+  seconds. Unset, the `RAKAIA_LONG_POLL_TIMEOUT` environment variable, then the older
+  `LONG_POLL_TIMEOUT`, then 3.
+  All five apply when `get_asgi_app()` is called without `options`.
 * `RAKAIA_STRICT_HANDLER_FINGERPRINTS` — off by default. A handler's drift fingerprint
   (`v2:` + SHA-256) covers its own source, the plain functions it calls and the constants
   it reads; one that reaches something unfingerprintable (a mutable global, a non-library

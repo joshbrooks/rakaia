@@ -1677,6 +1677,34 @@ $ uv run pytest tests/test_django_rakaia/test_event_data_index.py -q
 
 ---
 
+## 51. Set the long-poll wait from settings
+
+**The problem.** A device that is caught up asks to be held until something new
+arrives, and the server answers `204` after a fixed wait. That wait came only from
+the `LONG_POLL_TIMEOUT` environment variable, read once when the protocol server
+module loaded, so a deployment that set it a moment later kept 3 seconds and no
+error said so.
+
+Set it like the protocol app's other limits:
+
+```python
+# settings.py
+RAKAIA_LONG_POLL_TIMEOUT = 10  # seconds; unset, the environment decides, or 3
+```
+
+Outside settings, export `RAKAIA_LONG_POLL_TIMEOUT`; the older `LONG_POLL_TIMEOUT`
+still works when that is unset. Either is now read when the server starts.
+
+**See it.** No example covers it yet; the tests prove it:
+
+```console
+$ uv run pytest tests/test_django_rakaia/test_integration_entry_point.py tests/test_rakaia/test_server_options.py -k "long_poll or variable or seconds" -q
+```
+
+→ Deep dive: [Protect the protocol app](django-integration.md#protect-the-protocol-app)
+
+---
+
 ## Where to go next
 
 - Want the reference for handlers, upcasters and drift? → [Versioned handlers](versioned-handlers.md)
