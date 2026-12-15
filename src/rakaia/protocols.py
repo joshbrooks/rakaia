@@ -24,7 +24,7 @@ from collections.abc import Iterable
 from typing import Any, Protocol, runtime_checkable
 
 from .outcomes import Outcome
-from .types import AppendResult, CloseResult, StreamMessage
+from .types import AppendOptions, AppendResult, CloseResult, StreamMessage
 from .types import Stream as StreamMetadata
 
 
@@ -93,7 +93,9 @@ class WritableStore(ReadableStore, Protocol):
         """
         ...
 
-    def append(self, path: str, data: bytes, options: Any = None) -> AppendResult:
+    def append(
+        self, path: str, data: bytes, options: AppendOptions | None = None
+    ) -> AppendResult:
         """Append one (optionally enveloped) event to `path`.
 
         Raises `StreamNotFound` (a `KeyError`) if the stream does not exist —
@@ -109,7 +111,7 @@ class WritableStore(ReadableStore, Protocol):
         ...
 
     def append_many(
-        self, path: str, events: Iterable[tuple[bytes, Any]]
+        self, path: str, events: Iterable[tuple[bytes, AppendOptions | None]]
     ) -> list[AppendResult]:
         """Append an ordered batch of `(data, options)` events, returning one
         result per item in input order.

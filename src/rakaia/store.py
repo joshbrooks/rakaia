@@ -279,7 +279,7 @@ class StreamStore:
         producer_ids = {
             pid
             for _d, o in items
-            if (pid := getattr(o, "producer_id", None)) is not None
+            if o is not None and (pid := o.producer_id) is not None
         }
         plan = plan_appends(
             StreamFacts(

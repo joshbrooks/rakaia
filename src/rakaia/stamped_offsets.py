@@ -21,6 +21,7 @@ from typing import Any
 from .offsets import MAX_OFFSET_LENGTH, after, is_syntactically_valid
 from .protocols import SignalsNewMessages, StreamServerStore
 from .types import (
+    AppendOptions,
     AppendResult,
     CloseResult,
     InvalidOffset,
@@ -166,12 +167,14 @@ class StampedOffsetStore:
     # retrying it would append twice. The one exception is a stream created
     # between the two, which has no stamp until after the write.
 
-    def append(self, path: str, data: bytes, options: Any = None) -> AppendResult:
+    def append(
+        self, path: str, data: bytes, options: AppendOptions | None = None
+    ) -> AppendResult:
         prefix = self._prefix_if_present(path)
         return self._result_out(path, prefix, self.store.append(path, data, options))
 
     def append_many(
-        self, path: str, events: Iterable[tuple[bytes, Any]]
+        self, path: str, events: Iterable[tuple[bytes, AppendOptions | None]]
     ) -> list[AppendResult]:
         prefix = self._prefix_if_present(path)
         results = self.store.append_many(path, events)

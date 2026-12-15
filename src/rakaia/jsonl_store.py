@@ -81,6 +81,7 @@ from .offsets import PLAIN
 from .producer import is_producer_state_expired
 from .read_decision import check_page_size, check_tagged_read, page_of, pick_tagged
 from .types import (
+    AppendOptions,
     AppendResult,
     ClosedBy,
     CloseResult,
@@ -983,7 +984,9 @@ class JsonlStreamStore:
         if isinstance(result, ProducerAccepted) and result.proposed_state is not None:
             meta.producers[result.producer_id] = result.proposed_state
 
-    def append(self, path: str, data: bytes, options: Any = None) -> AppendResult:
+    def append(
+        self, path: str, data: bytes, options: AppendOptions | None = None
+    ) -> AppendResult:
         return self.append_many(path, [(data, options)])[0]
 
     @staticmethod
@@ -996,7 +999,7 @@ class JsonlStreamStore:
         )
 
     def append_many(
-        self, path: str, events: Iterable[tuple[bytes, Any]]
+        self, path: str, events: Iterable[tuple[bytes, AppendOptions | None]]
     ) -> list[AppendResult]:
         """Append an ordered batch under one lock and one write per segment.
 
@@ -1012,7 +1015,7 @@ class JsonlStreamStore:
                 producer_ids = {
                     pid
                     for _d, o in items
-                    if (pid := getattr(o, "producer_id", None)) is not None
+                    if o is not None and (pid := o.producer_id) is not None
                 }
                 plan = plan_appends(
                     self._facts(meta),

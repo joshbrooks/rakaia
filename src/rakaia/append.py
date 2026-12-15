@@ -28,6 +28,8 @@ import json
 from collections.abc import Callable
 from typing import Any
 
+from .types import AppendOptions
+
 
 def snapshots_equal(a: Any, b: Any) -> bool:
     """Whether two decoded snapshots are equal.
@@ -45,7 +47,7 @@ def append_if_changed(
     data: bytes,
     *,
     current: Any,
-    options: Any = None,
+    options: AppendOptions | None = None,
     snapshot_of: Callable[[dict[str, Any]], Any] | None = None,
 ) -> bool:
     """Append `data` to `path` only if its snapshot differs from `current`.

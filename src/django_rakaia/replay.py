@@ -21,8 +21,6 @@ runs the stream's handlers on just that event, in the same transaction.
 
 from __future__ import annotations
 
-from typing import Any
-
 from django.db import transaction
 
 from rakaia.effects import Executor
@@ -34,7 +32,7 @@ from rakaia.replaying import (
     replay,
     replay_numbered_from,
 )
-from rakaia.types import AppendResult, StreamMessage
+from rakaia.types import AppendOptions, AppendResult, StreamMessage
 
 from .django_store import DjangoStreamStore
 from .effect_executor import DjangoExecutor
@@ -79,7 +77,7 @@ def replay_stream(
 def append_and_project(
     stream_path: str,
     data: bytes,
-    options: Any = None,
+    options: AppendOptions | None = None,
     *,
     store: DjangoStreamStore | None = None,
     handler_registry: HandlerRegistry | None = None,

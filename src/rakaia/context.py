@@ -24,7 +24,10 @@ from __future__ import annotations
 import contextlib
 from collections.abc import Iterator, Mapping
 from contextvars import ContextVar
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .types import AppendOptions
 
 _provenance: ContextVar[dict[str, Any] | None] = ContextVar(
     "rakaia_provenance", default=None
@@ -88,17 +91,18 @@ def correlation_for(explicit: str | None) -> str | None:
     return check_correlation_id(get_provenance().get("correlation"))
 
 
-def tags_and_correlation(options: Any) -> tuple[tuple[str, ...], str | None]:
+def tags_and_correlation(
+    options: AppendOptions | None,
+) -> tuple[tuple[str, ...], str | None]:
     """The tags and correlation id an append with `options` records, checked.
 
     `plan_appends` calls this for every item it will write, so a bad value
     refuses the append, or the whole batch, with nothing written; an item refused
-    anyway, such as one after a close, is never checked. `options` may be None or
-    any object with the `AppendOptions` fields.
+    anyway, such as one after a close, is never checked. No `options` records no
+    tags and the ambient correlation id, if any.
     """
     from .types import clean_tags
 
-    return (
-        clean_tags(getattr(options, "tags", ())),
-        correlation_for(getattr(options, "correlation_id", None)),
-    )
+    if options is None:
+        return (), correlation_for(None)
+    return clean_tags(options.tags), correlation_for(options.correlation_id)
