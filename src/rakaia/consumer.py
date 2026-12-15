@@ -5,7 +5,7 @@ stream path, the consumer's name, somewhere to keep the cursor and somewhere to
 keep the outcomes, and hands them to the loop on every pass. The wiring in
 `docs/subscriber-cursors.md` repeats the name and the path three times each, and
 a name that is right in two of the three places is a consumer whose outcomes are
-filed under one identity and whose watermark is kept under another.
+filed under one identity and whose cursor is kept under another.
 
 **The outcome store is a required argument, and that is the point of this
 module.** `consume(outcomes=None)` runs, applies, advances the cursor and records
@@ -35,7 +35,7 @@ from .types import StreamMessage
 
 @runtime_checkable
 class ConsumerCursorStore(Protocol):
-    """Somewhere to keep a consumer's watermark between runs.
+    """Somewhere to keep a consumer's cursor between runs.
 
     The seam `consume`'s ``cursor`` and ``commit`` arguments describe together:
     one loads, the other stores, and both are keyed by the same
@@ -50,7 +50,7 @@ class ConsumerCursorStore(Protocol):
     Two more methods are optional and found by name, so a store written before
     they existed keeps working: ``load_generation(consumer, stream_path)`` and
     ``commit_generation(consumer, stream_path, generation)`` keep the stream's
-    stamp beside the watermark, which is what lets a consumer notice that its
+    stamp beside the cursor, which is what lets a consumer notice that its
     stream was deleted and recreated (#350). Without them it cannot.
     """
 
@@ -59,13 +59,13 @@ class ConsumerCursorStore(Protocol):
         ...
 
     def commit(self, consumer: str, stream_path: str, offset: str) -> None:
-        """Persist `offset` as the watermark. Called only after the message it
+        """Persist `offset` as the cursor. Called only after the message it
         belongs to has been applied and any outcome recorded."""
         ...
 
 
 class InMemoryConsumerCursorStore:
-    """Watermarks in a dict: the reference `ConsumerCursorStore`, for tests and demos.
+    """Cursors in a dict: the reference `ConsumerCursorStore`, for tests and demos.
 
     The counterpart of `InMemoryOutcomeStore`, and just as unsuited to anything
     that has to survive a restart — `django_rakaia.consumer` supplies the durable
@@ -97,7 +97,7 @@ class Consumer:
 
     Frozen, because every field is part of the identity the outcomes and the
     cursor are filed under: a consumer that could be repointed at another stream
-    mid-run would commit one stream's watermark under another stream's key.
+    mid-run would commit one stream's cursor under another stream's key.
     """
 
     store: CursorStore
@@ -110,7 +110,7 @@ class Consumer:
     """Who the cursor and the outcomes belong to. Said once, here."""
 
     cursors: ConsumerCursorStore
-    """Where the watermark is kept between runs."""
+    """Where the cursor is kept between runs."""
 
     outcomes: OutcomeStore
     """Where outcomes are kept. Required — see the module docstring."""

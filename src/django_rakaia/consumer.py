@@ -1,7 +1,7 @@
 """The durable half of `rakaia.consumer.Consumer`, and the guard core cannot hold.
 
 `django_consumer` fills in the two places a consumer keeps things — the
-``ConsumerCursor`` row for the watermark, the ``ConsumerOutcome`` rows for what
+``ConsumerCursor`` row for the cursor, the ``ConsumerOutcome`` rows for what
 an apply could not do — so a caller names the stream and the consumer once and
 gets a consumer that survives a restart and records by construction.
 
@@ -58,7 +58,7 @@ class CallerTransactionOpen(RuntimeError):
     """Raised when a run is started inside a transaction the caller opened.
 
     Everything the run records — the outcome for an event that could not be
-    applied, and the watermark that says it was dealt with — would roll back with
+    applied, and the cursor that says it was dealt with — would roll back with
     that transaction, leaving a stream that reads as clean. Run the consumer
     outside your own ``atomic()`` block; if the work `apply` does needs a
     transaction, open it inside `apply`, where it covers the effect and not the
@@ -188,7 +188,7 @@ class DjangoConsumer(Consumer):
 
         Both stores are asked, and the cursor and the outcomes may name different
         ones: a caller keeping outcomes on a separate alias to escape its own
-        transaction still keeps the watermark wherever it said, and a rollback of
+        transaction still keeps the cursor wherever it said, and a rollback of
         either loses something.
         """
         named = (_alias_of(self.cursors), _alias_of(self.outcomes))

@@ -13,7 +13,7 @@ directly; only the backend subclasses run it.
 **Scope, and what is deliberately not pinned.** Offsets here are illustrative
 opaque strings, shorter than any real store issues, and the contract only ever
 compares them lexicographically — so a backend issuing a compound
-`{seq}_{byte}` token and one issuing a zero-padded integer both satisfy it.
+`{read_seq}_{byte}` token and one issuing a zero-padded integer both satisfy it.
 Offset *opacity* is not pinned here and cannot usefully be: both formats are
 zero-padded precisely so that lexicographic and numeric order agree, which means
 an ordering assertion cannot catch a store that parses one. That property lives

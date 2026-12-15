@@ -126,7 +126,7 @@ class TestBugsTheDeletedImplementationHad:
 
         The server's guard accepts any shape a store might issue — it has to,
         since the protocol makes offsets opaque rather than uniform (§6) — so the
-        compound `{seq}_{byte}` form reaches a durable-backed server looking
+        compound `{read_seq}_{byte}` form reaches a durable-backed server looking
         perfectly valid. Python's `int()` would even parse it, treating the
         underscore as a digit separator, and read from an unrelated position:
         the same class of silent data loss the deleted implementation had.

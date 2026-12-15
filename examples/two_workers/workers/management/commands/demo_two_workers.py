@@ -330,7 +330,7 @@ class Command(BaseCommand):
             )
         self.stdout.write(
             self.style.SUCCESS(
-                "    → the rewind raised and wrote nothing: the watermark "
+                "    → the rewind raised and wrote nothing: the cursor "
                 "cannot go back over applied events ✓"
             )
         )

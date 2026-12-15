@@ -36,7 +36,7 @@ class ReadableStore(Protocol):
     is an **opaque, lexicographically-sortable** token that marks a position in a
     stream, and successive appends to one stream yield strictly increasing
     offsets. Its byte *format* is store-specific — the in-memory `StreamStore`
-    uses a compound ``{seq}_{byte}`` string, `DjangoStreamStore` a zero-padded
+    uses a compound ``{read_seq}_{byte}`` string, `DjangoStreamStore` a zero-padded
     integer — so consumers **MUST** treat an offset as opaque: pass it back to
     ``read(path, offset=…)`` to resume, and compare offsets from *the same store*
     lexicographically for ordering. Do **not** parse one (no ``int(offset)``);

@@ -230,7 +230,7 @@ page is the contract.
 | `CursorOptions` | `rakaia` | `(interval_seconds: 'int' = 20, epoch: 'float' = 1728432000.0) -> None` | Configuration for cursor calculation. |
 | `calculate_cursor` | `rakaia` | `(options: 'CursorOptions \| None' = None) -> 'str'` | Calculate the current cursor value based on time intervals. |
 | `generate_response_cursor` | `rakaia` | `(client_cursor: 'str \| None', options: 'CursorOptions \| None' = None) -> 'str'` | Generate a cursor for a response, ensuring monotonic progression. |
-| `commit_cursor` | `django_rakaia` | `(consumer_id: 'str', stream_path: 'str', offset: 'str', *, using: 'str \| None' = None, generation: 'str \| None' = None) -> 'None'` | Persist `offset` as the consumer's watermark for `stream_path`. |
+| `commit_cursor` | `django_rakaia` | `(consumer_id: 'str', stream_path: 'str', offset: 'str', *, using: 'str \| None' = None, generation: 'str \| None' = None) -> 'None'` | Persist `offset` as the consumer's cursor for `stream_path`. |
 | `load_cursor` | `django_rakaia` | `(consumer_id: 'str', stream_path: 'str', *, using: 'str \| None' = None) -> 'str \| None'` | The consumer's last committed offset for `stream_path`, or None. |
 
 ## Consuming, and what happened to an event
@@ -240,11 +240,11 @@ page is the contract.
 | `Consumer` | `rakaia` | `(store: 'CursorStore', path: 'str', name: 'str', cursors: 'ConsumerCursorStore', outcomes: 'OutcomeStore', subject_of: 'Callable[[StreamMessage], str] \| None' = None, sequence_of: 'Callable[[StreamMessage], str] \| None' = None, transient: 'tuple[type[BaseException], ...] \| None' = None) -> None` | One consumer of one stream, with everywhere it keeps things attached. |
 | `django_consumer` | `django_rakaia` | `(store: 'CursorStore', path: 'str', name: 'str', *, using: 'str \| None' = None, subject_of: 'Callable[[StreamMessage], str] \| None' = None, sequence_of: 'Callable[[StreamMessage], str] \| None' = None) -> 'DjangoConsumer'` | A consumer of `path`, named `name`, keeping both its cursor and its outcomes in the database. |
 | `DjangoConsumer` | `django_rakaia` | `(store: 'CursorStore', path: 'str', name: 'str', cursors: 'ConsumerCursorStore', outcomes: 'OutcomeStore', subject_of: 'Callable[[StreamMessage], str] \| None' = None, sequence_of: 'Callable[[StreamMessage], str] \| None' = None, transient: 'tuple[type[BaseException], ...] \| None' = (<class 'django.db.utils.OperationalError'>, <class 'django.db.utils.InterfaceError'>)) -> None` | A `Consumer` that checks the caller has no transaction open and, with `DjangoConsumerCursorStore`, runs one worker at a time per ``(consumer, stream)``. |
-| `ConsumerCursorStore` | `rakaia` | `(*args, **kwargs)` | Somewhere to keep a consumer's watermark between runs. |
-| `InMemoryConsumerCursorStore` | `rakaia` | `() -> 'None'` | Watermarks in a dict: the reference `ConsumerCursorStore`, for tests and demos. |
+| `ConsumerCursorStore` | `rakaia` | `(*args, **kwargs)` | Somewhere to keep a consumer's cursor between runs. |
+| `InMemoryConsumerCursorStore` | `rakaia` | `() -> 'None'` | Cursors in a dict: the reference `ConsumerCursorStore`, for tests and demos. |
 | `DjangoConsumerCursorStore` | `django_rakaia` | `(*, using: 'str \| None' = None) -> 'None'` | A `ConsumerCursorStore` over the ``ConsumerCursor`` table. |
 | `CallerTransactionOpen` | `django_rakaia` | — | Raised when a run is started inside a transaction the caller opened. |
-| `CursorMovedBackwards` | `django_rakaia` | — | Raised when a commit would put the watermark behind where it already is. |
+| `CursorMovedBackwards` | `django_rakaia` | — | Raised when a commit would put the cursor behind where it already is. |
 | `consume` | `rakaia` | `(store: 'CursorStore', path: 'str', apply: 'Callable[[StreamMessage], Iterable[Outcome] \| None]', *, consumer: 'str', on_error: 'OnErrorPolicy', cursor: 'str \| None' = None, commit: 'Callable[[str], None] \| None' = None, outcomes: 'OutcomeStore \| None' = None, subject_of: 'Callable[[StreamMessage], str] \| None' = None, sequence_of: 'Callable[[StreamMessage], str] \| None' = None, generation: 'str \| None' = None, commit_generation: 'Callable[[str], None] \| None' = None, transient: 'tuple[type[BaseException], ...] \| None' = None) -> 'Consumed'` | Poll `path`, apply each message, record any outcome, then commit. |
 | `Consumed` | `rakaia` | `(status: 'PollStatus', applied: 'int', outcomes: 'tuple[Outcome, ...]', cursor: 'str \| None', halted: 'bool', transient: 'bool' = False) -> None` | What one pass of the consume loop did. |
 | `OnErrorPolicy` | `rakaia` | — | — |

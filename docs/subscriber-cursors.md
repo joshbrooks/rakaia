@@ -4,7 +4,7 @@ A durable stream already assigns every event a **monotonic offset**, so "give me
 everything that changed since I last looked" needs nothing more than *remember
 the last offset, read after it*. `rakaia.subscription` packages that into a small
 per-consumer cursor with **rewind detection** — the streams-native replacement
-for a hand-rolled `last_change_id` sync endpoint (a per-consumer watermark plus a
+for a hand-rolled `last_change_id` sync endpoint (a per-consumer cursor plus a
 "the log was rebuilt, resync" signal).
 
 This is the read side of the log. Where [versioned handlers](versioned-handlers.md)
@@ -29,7 +29,7 @@ from rakaia import poll
 result = poll(store, "submissions", cursor=None)  # first poll: everything
 for msg in result.messages:
     apply(msg)
-cursor = result.cursor  # persist this watermark
+cursor = result.cursor  # persist this cursor
 
 # later — only the delta since `cursor`
 result = poll(store, "submissions", cursor)
@@ -48,7 +48,7 @@ result = poll(store, "submissions", cursor)
 
 ## At-least-once: poll, apply, *then* commit
 
-`poll` never advances anything itself — it returns the *new* watermark in
+`poll` never advances anything itself — it returns the *new* cursor in
 `result.cursor`, and you persist it only **after** the messages are applied. A
 crash between applying and committing re-delivers the batch rather than skipping
 it, so downstream apply logic should be idempotent (which, for a projection, it
@@ -88,7 +88,7 @@ the reasoning:
   `ATOMIC_REQUESTS = True`, which wraps every view in one: run the consumer
   outside the request, or on a database alias that setting does not cover.
 - **The cursor is committed last, per message.** That is what makes `halt` mean
-  anything: the watermark stops *below* the event that failed, so the event is
+  anything: the cursor stops *below* the event that failed, so the event is
   still pending and is delivered again.
 - **`on_error` has no default.** `"skip"` for a live consumer — one poisoned
   event must not stall a stream. `"halt"` for a rebuild — a rebuild that skips
@@ -180,7 +180,7 @@ cursor.
 
 ## Durable cursors (Django)
 
-`django_rakaia.subscription` persists the watermark in a `ConsumerCursor` row
+`django_rakaia.subscription` persists the cursor in a `ConsumerCursor` row
 (`(consumer_id, stream_path) → offset`) so a consumer survives restarts:
 
 ```python
@@ -201,7 +201,7 @@ commit_cursor(
 ```
 
 `poll_consumer` loads the stored cursor and calls `poll`; `commit_cursor` upserts
-the new watermark. Splitting them preserves the at-least-once guarantee above.
+the new cursor. Splitting them preserves the at-least-once guarantee above.
 
 ## Two workers, one consumer
 
@@ -234,7 +234,7 @@ Partisipa's `sync_identity/watermarks.py` + `list_options(last_change_id)`
 hand-roll exactly this: monotonic change-ids, per-consumer cursors, and
 DB-rewind detection. Once `Submission` is a rakaia stream, that machinery *is* a
 subscriber cursor — the stream's offsets are the change-ids, `ConsumerCursor` is
-the per-consumer watermark, and `rewound` is the rewind signal the frontend needs
+the per-consumer cursor, and `rewound` is the rewind signal the frontend needs
 to trigger a full IndexedDB resync. This is quick-win **#4** of the
 [streams-migration issue (#11)](https://github.com/joshbrooks/rakaia/issues/11):
 the rakaia primitive is shipped here; wiring the client sync protocol onto it is

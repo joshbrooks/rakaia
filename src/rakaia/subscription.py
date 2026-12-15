@@ -3,7 +3,7 @@
 A durable stream already carries monotonic offsets, so "give me what changed
 since I last looked" is just *remember the last offset, read after it*. This is
 the streams-native form of a hand-rolled ``last_change_id`` sync API (a
-per-consumer watermark + a "the log was rebuilt, resync" signal).
+per-consumer cursor + a "the log was rebuilt, resync" signal).
 
 `poll` is store-agnostic and pure with respect to the store: it derives its
 status entirely from the stored cursor versus the current head, so replaying the
@@ -74,7 +74,7 @@ class Poll:
     """The messages to apply, oldest-first (empty when caught up or absent)."""
 
     cursor: str | None
-    """The new watermark to persist — the last consumed offset. Unchanged when
+    """The new cursor to persist — the last consumed offset. Unchanged when
     caught up; ``None`` when the stream is absent."""
 
     status: PollStatus
@@ -232,7 +232,7 @@ class Consumed:
     returned as well as the ones the loop wrote for an exception."""
 
     cursor: str | None
-    """The watermark as it stands now — what was last committed, not what was
+    """The cursor as it stands now — what was last committed, not what was
     polled. Below the poll's cursor when the pass halted."""
 
     halted: bool
@@ -296,7 +296,7 @@ def consume(
     before the side effect lands is at-most-once with silent loss, and under
     Decision 3 it is worse than lost: success writes no record, so an unapplied
     event below the cursor reads as an event that worked. Committing per message
-    is what makes ``halt`` mean anything — the watermark stays below the event
+    is what makes ``halt`` mean anything — the cursor stays below the event
     that failed, so the event is still pending and is delivered again. Redelivery
     is expected either way; **apply must be idempotent**.
 
@@ -316,8 +316,8 @@ def consume(
         on_error: ``"skip"`` or ``"halt"``. No default, deliberately.
         cursor: the last committed offset, or ``None`` on first poll.
         commit: called with each offset once its message is applied and any
-            outcome is recorded. Omit it to run the loop without persisting a
-            watermark — the returned ``cursor`` still says where it got to.
+            outcome is recorded. Omit it to run the loop without persisting the
+            cursor — the returned ``cursor`` still says where it got to.
         outcomes: where to keep outcomes. Omit it and nothing is recorded, which
             is the pre-ADR behaviour and is offered only so a caller can adopt
             the loop before it has a store.
@@ -470,7 +470,7 @@ def consume(
         _stamp()
 
     # `caught_up` and `absent` applied nothing, so they committed nothing and
-    # `committed` is still the watermark they were handed. That is deliberate for
+    # `committed` is still the cursor they were handed. That is deliberate for
     # `absent` in particular, where `poll` reports a cursor of `None`: a stream
     # that is not there is no reason to forget how far this consumer once got.
     return Consumed(
@@ -483,6 +483,6 @@ def consume(
 
 
 def _commit(commit: Callable[[str], None] | None, offset: str) -> None:
-    """Persist a watermark, if the caller gave somewhere to persist it."""
+    """Persist a cursor, if the caller gave somewhere to persist it."""
     if commit is not None:
         commit(offset)

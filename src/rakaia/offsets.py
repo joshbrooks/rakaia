@@ -17,7 +17,7 @@ shared shape here; it had simply never been written down. Before this module:
 **Why the comparison could not be got right by trying harder.** The protocol
 makes an offset *opaque* (§6): `protocols.ReadableStore` tells consumers to
 compare offsets from **the same store**. Two stores' offsets are not on one
-scale — an in-memory ``{seq}_{byte}`` counts events and bytes, a durable offset
+scale — an in-memory ``{read_seq}_{byte}`` counts recreations and bytes, a durable offset
 is an entry id — so there is no correct cross-store answer to compute. The old
 fallback compared them as text, where ``'0000000000000000_0000000000000008'``
 sorts *above* ``'00000000000000000042'``: the first sixteen characters are zeros
@@ -171,7 +171,7 @@ class OffsetFormat:
         this module accepts **any** shape a store might issue — it is the
         protocol server's guard on what a client may send — so it cannot tell a
         durable offset from an in-memory one, and does not try. Nor can `int()`:
-        it reads ``_`` as a digit separator, so the in-memory ``{seq}_{byte}``
+        it reads ``_`` as a digit separator, so the in-memory ``{read_seq}_{byte}``
         parses cleanly into an unrelated number.
         """
         return bool(self.pattern.match(token))

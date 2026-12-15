@@ -195,7 +195,7 @@ class TestStreamEventsApi:
         """An offset in the other store's format must fail, not resolve.
 
         Python reads ``_`` as a digit separator, so ``int("0_5")`` is 5: the
-        in-memory store's compound ``{seq}_{byte}`` offset would silently
+        in-memory store's compound ``{read_seq}_{byte}`` offset would silently
         resolve to an unrelated position and return the wrong window with a
         200. Only the store that issued an offset can say whether it owns it,
         and this view serves durable (plain-integer) offsets.

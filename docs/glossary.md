@@ -47,17 +47,36 @@ _Avoid_: record, packet.
 
 → *[protocol](protocol.md), [event envelope](event-envelope.md)*
 
-### Offset / seq
+### Offset
 
-An event's position in its stream, assigned monotonically (0, 1, 2, …). The same
-number does two jobs: as **seq** it selects which handler *version* applies to an
-event; as **offset** it is the position a reader resumes after. An offset alone is
-not a [cursor](#cursor) — a cursor also carries the stream's
+The token the log hands back with each event, which a reader passes back to resume
+after it. Offsets rise, but they are **not a count**: each store spells them its own
+way (the in-memory store writes `{read_seq}_{byte}`, the Django store a padded number;
+`read_seq` counts how often the path has been recreated),
+and a stream that is deleted and created again carries on numbering above its old
+offsets. Treat one as opaque: compare it, store it, pass it back, never parse it. An
+offset alone is not a [cursor](#cursor) — a cursor also carries the stream's
 [stamp](#stream-stamp-generation).
 
-_Avoid_: position, index.
+_Avoid_: position, index, and seq, which is a count.
 
-→ *[versioned handlers](versioned-handlers.md), [protocol](protocol.md)*
+→ *[protocol](protocol.md), [subscriber cursors](subscriber-cursors.md)*
+
+### Seq
+
+An event's number in its stream, counting from 0 in the order a full read returns
+them. The framework counts it as it reads, and it decides which handler *version*
+applies to the event, so a rebuild picks the same version as the live run did. It is
+the framework's number, not the log's: nothing stores it, and the
+[offset](#offset) cannot be turned into it.
+
+Two other things are called seq and are neither of these: the protocol's
+`Stream-Seq` (`AppendOptions.seq`, an opaque string a writer uses to keep its
+appends in order) and a [fenced producer's](#producer-fencing) `producer_seq`.
+
+_Avoid_: position (ADR 0009 says "position" for this), offset.
+
+→ *[versioned handlers](versioned-handlers.md)*
 
 ### Stream stamp (generation)
 
@@ -66,6 +85,11 @@ which the rising offsets do not show. A [consumer](#consumer) saves it beside it
 offset, so it can tell "the same log, further on" from "a different log at the
 same position". The prose calls it a stamp; the code calls it `generation`
 (`get_generation`, `adopt_generation`).
+
+"Stamp" is used for two other things in the code: `StampedOffsetStore`'s `stamp`,
+a value for the whole app that changes when it is restored from a backup, and the
+event time a store "stamps" on an event when the producer gave none (`own_stamp`).
+When the stream's stamp is meant, say *stream stamp*.
 
 _Avoid_: version (that is the handler series), id.
 
@@ -80,10 +104,17 @@ replay that stream later, in a different process. → *[adopting the durable sto
 
 ### Envelope
 
-The audit metadata a stream message carries *alongside* its payload: a **label**
-(the change type — create/update/delete) and an open **metadata** dict (actor,
-url, causation, …). The payload says *what the thing became*; the envelope says
-*who/when/how*. The transport ignores it; the event-sourcing layer reads it. → *[event envelope](event-envelope.md)*
+What a stream message carries *alongside* its payload: a **label** (the change type
+— create/update/delete), an open **metadata** dict (actor, url, causation, …), the
+**event time** (`event_ts`, when it happened, which a backfill sets to the past),
+**tags**, and a **correlation id**. The payload says *what the thing became*; the
+envelope says *who/when/how*. The transport ignores it; the event-sourcing layer
+reads it.
+
+The Django event table, and the row the Django store builds to write one, call the
+label `event_type`; it is the same field.
+
+→ *[event envelope](event-envelope.md), [ADR 0010](adr/0010-what-crosses-between-the-log-and-the-framework.md)*
 
 ### Provenance
 
@@ -130,6 +161,11 @@ _Avoid_: view, cache, denormalised copy.
 The thing a row is about — an order, a form submission, a room. A latest-state
 projection keeps one row per subject; a history read-model keeps one row per
 `(subject, version)`.
+
+The code uses the word for two narrower things as well: the string a handler or
+upcaster registration is matched against (a stream path, or a field's value with
+`match_field`), and what a consumer's [outcome](#outcome) is about
+(`Consumer.subject_of`, by default the event's offset).
 
 _Avoid_: entity, object, aggregate.
 
@@ -271,6 +307,11 @@ Where a [consumer](#consumer) has got to: the last offset it applied *and* the
 read; the stamp says whether the log underneath is still the one it read.
 
 _Avoid_: watermark (that is a database counter), position.
+
+Two other things are named for cursors. `CursorStore` is a store that can report a
+stream's head offset, which a consumer needs; the store that *keeps* cursors is
+`ConsumerCursorStore`. And the protocol's `cursor` query parameter and
+`Stream-Cursor` header are a cache key for shared caches, unrelated to consumers.
 
 → *[subscriber cursors](subscriber-cursors.md)*
 
