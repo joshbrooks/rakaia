@@ -2,6 +2,11 @@
 
 ## 2026-12-14
 
+* **Note**: released as 0.15.0. `append_and_project` writes an event and fills its tables in one
+  transaction (#425); `AddEventDataIndex` lets a project index a key inside event data from its own
+  migration (#427); and a large batch reaches live subscribers through one event loop (#426). No
+  `django_rakaia` migration.
+
 * **Update**: [Django integration](concepts/django-integration.md) — `AddEventDataIndex`, a
   migration step that indexes one key inside event data.
 
