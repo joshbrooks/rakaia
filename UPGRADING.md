@@ -29,6 +29,14 @@ now fails at startup instead of quietly keeping 3 seconds.
 `LONG_POLL_TIMEOUT`. Under Django the setting of that name wins over both, when
 `get_asgi_app()` is called without `options`.
 
+## A bad event from the latest-row or history builder is `UndecodableEventError`
+
+`project_latest` and `history_effects` raised `json.JSONDecodeError` on an event that
+was not JSON, and `UnicodeDecodeError` on one that was not UTF-8. They now raise `rakaia.UndecodableEventError`, which names the event's
+offset. Both are `ValueError`s, so `except ValueError` still catches it; an
+`except json.JSONDecodeError` or `except UnicodeDecodeError` around either call no
+longer does.
+
 ## A store that forwards through `__getattr__` loses its optional abilities
 
 rakaia now asks whether a store can report a stream's stamp, take one, list its

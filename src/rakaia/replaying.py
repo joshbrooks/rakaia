@@ -41,14 +41,15 @@ every database effect is idempotent (an `Upsert` converges to the same row).
 from __future__ import annotations
 
 import inspect
-import json
 import warnings
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NamedTuple
 
 from .batching import _drain, _StageBuffer
 from .declared_tables import CheckedReader, UndeclaredTableWarning, undeclared_writes
+from .decoding import UndecodableEventError as UndecodableEventError
+from .decoding import decode_event
 from .drift import DriftLedger
 
 # `HandlerDriftError` and `OnDriftPolicy` live in `rakaia.drift` and are
@@ -89,12 +90,6 @@ class MissingReaderError(RakaiaError, ValueError):
     """A staged replay was asked to run with no projection reader."""
 
     code = "missing_reader"
-
-
-class UndecodableEventError(RakaiaError, ValueError):
-    """An event's stored bytes are not decodable JSON."""
-
-    code = "undecodable_event"
 
 
 class MergeKeyError(RakaiaError, ValueError):
@@ -197,10 +192,19 @@ class _ReplayCtx:
         return self.result.drift
 
 
-#: One event ready for dispatch: its sequence, the routing subject to match
-#: handlers against, and the decoded + upcasted payload. Whether the seq is an
-#: offset in one stream or a position in a merged order is the source's business.
-PipelineEvent = tuple[int, str, dict]
+class PipelineEvent(NamedTuple):
+    """One event ready for dispatch.
+
+    `seq` is a count, not a store offset: the event's place in one stream for
+    `replay()`, its place in the merged order for `merge_replay()`. Which one is
+    the source's business. `event_match` is the string handlers and upcasters
+    are matched against, the same value `replay(event_match=...)` takes.
+    """
+
+    seq: int
+    event_match: str
+    event: dict[str, Any]
+
 
 #: Every event a replay will dispatch, in dispatch order.
 #:
@@ -295,8 +299,8 @@ def run_passes(
         ctx.buffer = _make_buffer(ctx) if stage in (None, 0) else None
         dispatched = 0
         try:
-            for seq, match_str, event in source:
-                _dispatch_event(ctx, seq, match_str, event, stage)
+            for item in source:
+                _dispatch_event(ctx, item.seq, item.event_match, item.event, stage)
                 dispatched += 1
         finally:
             # In a `finally` so a lazy source that raises partway still leaves
@@ -498,7 +502,7 @@ def replay(
     the tuple of `TouchedSubject`s the pass wrote.
 
     How far it gets before failing: a single pass decodes one event at a time, so
-    a malformed event at offset N raises `UndecodableEventError` with the first N
+    a malformed event at seq N raises `UndecodableEventError` with the first N
     already applied. A staged replay decodes up front and applies nothing. See
     `EventSource`.
     """
@@ -557,11 +561,11 @@ def replay_numbered_from(
                 continue
             # Resolved per event so content-routed (match_field) upcasters can
             # key off the event body.
-            yield (
+            yield PipelineEvent(
                 seq,
                 match_str,
                 ctx.upcasters.upcast_to_current(
-                    _decode_event(msg.data, stream_path, seq),
+                    decode_event(msg.data, stream_path=stream_path, seq=seq),
                     match_str,
                     drift=ctx.drift,
                 ),
@@ -586,8 +590,8 @@ def merge_replay(
     Replay several streams merged into one deterministic total order.
 
     Every event is decoded, upcast, and tagged with ``(sort_value, stream_path,
-    offset)``, then the merged sequence is that tuple sorted: equal order-key
-    values across streams break by stream path then offset, so the order is
+    seq)``, then the merged sequence is that tuple sorted: equal order-key
+    values across streams break by stream path then seq, so the order is
     **independent of the order `stream_paths` is passed**. The merged events then
     run through the same staged handler + reducer pipeline as `replay()`.
 
@@ -639,20 +643,20 @@ def merge_replay(
         on_drift=on_drift,
     )
 
-    tagged: list[tuple[tuple[Any, str, int], str, dict]] = []
+    tagged: list[tuple[tuple[Any, str, int], str, dict[str, Any]]] = []
     for path in stream_paths:
         match_str = event_match if event_match is not None else path
         messages, _ = store.read(path)
-        for offset, msg in enumerate(messages):
+        for seq, msg in enumerate(messages):
             upcasted = ctx.upcasters.upcast_to_current(
-                _decode_event(msg.data, path, offset),
+                decode_event(msg.data, stream_path=path, seq=seq),
                 match_str,
                 drift=ctx.drift,
             )
             if order_key is ENVELOPE_TS:
                 if msg.event_ts is None:
                     raise MergeKeyError(
-                        f"Event at offset={offset} in stream={path!r} has no "
+                        f"Event at seq={seq} in stream={path!r} has no "
                         f"envelope event_ts; cannot merge on ENVELOPE_TS. (A store "
                         f"always sets it — is this a hand-built StreamMessage?)"
                     )
@@ -660,12 +664,12 @@ def merge_replay(
             else:
                 if order_key not in upcasted:
                     raise MergeKeyError(
-                        f"Event at offset={offset} in stream={path!r} has no "
+                        f"Event at seq={seq} in stream={path!r} has no "
                         f"order_key={order_key!r} in its payload; cannot merge "
                         f"deterministically."
                     )
                 sort_value = upcasted[order_key]
-            tagged.append(((sort_value, path, offset), match_str, upcasted))
+            tagged.append(((sort_value, path, seq), match_str, upcasted))
 
     try:
         tagged.sort(key=lambda item: item[0])
@@ -678,18 +682,9 @@ def merge_replay(
     # seq is the position in the merged order. A list rather than a lazy
     # `EventSource` is forced: the sort has already read every stream.
     merged: list[PipelineEvent] = [
-        (seq, m, ev) for seq, (_, m, ev) in enumerate(tagged)
+        PipelineEvent(seq, m, ev) for seq, (_, m, ev) in enumerate(tagged)
     ]
     return run_passes(ctx, merged, what="merge_replay")
-
-
-def _decode_event(data: bytes, stream_path: str, seq: int) -> dict:
-    try:
-        return json.loads(data)
-    except (ValueError, UnicodeDecodeError) as exc:
-        raise UndecodableEventError(
-            f"Cannot decode event at seq={seq} in stream={stream_path!r} as JSON: {exc}"
-        ) from exc
 
 
 def _call_handler(

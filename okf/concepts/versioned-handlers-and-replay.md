@@ -49,6 +49,10 @@ Imported from `rakaia`:
   `HandlerVersion`, `ReducerVersion`, `HandlerOverlapError`, `HandlerGapError`,
   `HandlerDriftError`, `UpcasterConflictError`, `UpcasterChainError`.
 * Results: `ReplayResult`, `TouchedSubject`, `ENVELOPE_TS`.
+* Decoding: an event whose bytes are not JSON raises `UndecodableEventError` (from
+  `rakaia.decoding.decode_event`) naming its stream and seq, or its offset when only
+  messages were passed, from replay, `merge_replay`, `project_latest` and
+  `history_effects` alike.
 
 # Demonstrated by
 

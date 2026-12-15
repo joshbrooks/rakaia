@@ -18,10 +18,10 @@ own owner FK).
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Sequence
 from typing import Any
 
+from .decoding import decode_event
 from .effects import Effect, Upsert
 from .types import ChangeLabel, StreamMessage
 
@@ -96,7 +96,7 @@ def history_effects(
     """
     effects: list[Effect] = []
     for index, msg in enumerate(messages):
-        event = json.loads(msg.data)
+        event = decode_event(msg.data, offset=msg.offset)
         version = version_of(msg) if version_of is not None else index
         effects.append(
             Upsert(

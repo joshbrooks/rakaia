@@ -28,6 +28,11 @@ runnable demo for each.
   protocol server module loads.** Setting the variable after that used to be ignored
   without a word. The variable still works and still defaults to 3 seconds; a value that
   is not a number now stops the server starting with an error naming the variable.
+- **An event that is not JSON raises the same error from every reader.** The latest-row
+  and history builders used to raise a bare `json.JSONDecodeError` (or `UnicodeDecodeError`
+  on bytes that are not UTF-8) that did not say which event it was; they now raise `UndecodableEventError` naming the event's offset, as
+  replay already did with its stream and seq. It is still a `ValueError`. A merge's errors
+  now say `seq=` where they said `offset=`, because the number is a count, not an offset.
 - **A store's `append` and `append_many` say they take `AppendOptions`.** The store
   protocol, the file store, the Django store, the stamped-offset wrapper,
   `append_if_changed` and `append_and_project` typed their options as `Any`; they now

@@ -48,6 +48,7 @@ FRAMEWORK = {
     "batching",
     "consumer",
     "declared_tables",
+    "decoding",
     "drift",
     "effects",
     "errors",
