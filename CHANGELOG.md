@@ -9,6 +9,20 @@ runnable demo for each.
 
 ## [Unreleased]
 
+### Added
+
+- **`RAKAIA_LONG_POLL_TIMEOUT` sets how long a caught-up long-poll waits.** Under Django
+  the protocol app takes it from settings, like its other limits, when `get_asgi_app()` is
+  called without `options`. As an environment variable it is read too, ahead of the older
+  unprefixed `LONG_POLL_TIMEOUT`, so the name matches rakaia's other variables.
+
+### Changed
+
+- **`LONG_POLL_TIMEOUT` is read when the server's options are built, not when the
+  protocol server module loads.** Setting the variable after that used to be ignored
+  without a word. The variable still works and still defaults to 3 seconds; a value that
+  is not a number now stops the server starting with an error naming the variable.
+
 ## [0.15.0] - 2026-12-14
 
 ### Added

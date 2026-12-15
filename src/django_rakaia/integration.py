@@ -61,11 +61,20 @@ def get_asgi_app(
         # turns paging off); a body over `RAKAIA_MAX_BODY_BYTES` is a 413;
         # `RAKAIA_ALLOWED_ORIGINS` is the CORS list; `RAKAIA_AUTHORIZE` is the
         # access hook, a callable or its dotted path; and an SSE connection is
-        # ended after `RAKAIA_SSE_MAX_SECONDS` so clients reconnect.
+        # ended after `RAKAIA_SSE_MAX_SECONDS` so clients reconnect;
+        # `RAKAIA_LONG_POLL_TIMEOUT`, when set, is how long a caught-up long-poll
+        # waits; unset, the environment variable of the same name decides.
         authorize = getattr(settings, "RAKAIA_AUTHORIZE", None)
         if isinstance(authorize, str):
             authorize = import_string(authorize)
+        # Passed only when set: an unset setting leaves the field to the
+        # environment, and a set one is never second-guessed by it.
+        long_poll = getattr(settings, "RAKAIA_LONG_POLL_TIMEOUT", None)
+        long_poll_kwarg: dict[str, Any] = (
+            {} if long_poll is None else {"long_poll_timeout": float(long_poll)}
+        )
         options = ServerOptions(
+            **long_poll_kwarg,
             read_page_size=getattr(
                 settings, "RAKAIA_READ_PAGE_SIZE", DEFAULT_READ_PAGE_SIZE
             ),

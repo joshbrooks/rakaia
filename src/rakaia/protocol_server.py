@@ -291,6 +291,25 @@ def _fault_injection_enabled_by_env() -> bool:
     }
 
 
+def _long_poll_timeout_from_env() -> float:
+    """The long-poll wait in seconds, read when the options are built.
+
+    ``RAKAIA_LONG_POLL_TIMEOUT`` names it like every other rakaia variable;
+    ``LONG_POLL_TIMEOUT``, the original unprefixed name, is still read when the
+    prefixed one is unset. Neither set means 3.0.
+    """
+    for name in ("RAKAIA_LONG_POLL_TIMEOUT", "LONG_POLL_TIMEOUT"):
+        raw = os.environ.get(name)
+        if raw is not None:
+            try:
+                return float(raw)
+            except ValueError:
+                raise ValueError(
+                    f"{name} must be a number of seconds, got {raw!r}"
+                ) from None
+    return 3.0
+
+
 DEFAULT_READ_PAGE_SIZE = 1000
 """The default for `ServerOptions.read_page_size`, in messages."""
 
@@ -308,12 +327,14 @@ Authorize = Callable[[Scope, str], Any]
 class ServerOptions:
     """Configuration for the ASGI handler."""
 
-    long_poll_timeout: float = float(os.environ.get("LONG_POLL_TIMEOUT", "3.0"))
+    long_poll_timeout: float = field(default_factory=_long_poll_timeout_from_env)
     """Default long-poll hold window in seconds.
 
     Kept short so a caught-up long-poll (e.g. ``?offset=now&live=long-poll``)
     returns a ``204`` promptly rather than blocking a client for tens of
-    seconds. Override with the ``LONG_POLL_TIMEOUT`` environment variable.
+    seconds. Override with the ``RAKAIA_LONG_POLL_TIMEOUT`` environment variable
+    (or the older ``LONG_POLL_TIMEOUT``), read each time options are built, or in
+    Django with the `RAKAIA_LONG_POLL_TIMEOUT` setting.
     """
 
     cursor_options: CursorOptions = field(default_factory=CursorOptions)

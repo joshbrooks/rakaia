@@ -15,6 +15,22 @@ ones you are crossing.
 
 ---
 
+# Unreleased
+
+## `LONG_POLL_TIMEOUT` now takes effect when set late
+
+The variable used to be read once, when rakaia's protocol server module first loaded,
+so setting it later did nothing and the wait stayed at 3 seconds. It is now read when
+the server's options are built. A process that set it late, perhaps without noticing,
+now gets the wait it asked for, and one that set it to something other than a number
+now fails at startup instead of quietly keeping 3 seconds.
+
+`RAKAIA_LONG_POLL_TIMEOUT`, as an environment variable, now wins over
+`LONG_POLL_TIMEOUT`. Under Django the setting of that name wins over both, when
+`get_asgi_app()` is called without `options`.
+
+---
+
 # 0.14.0
 
 ## The admin no longer deletes events, streams or entries

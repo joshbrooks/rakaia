@@ -482,7 +482,8 @@ in every process that writes to streams and in the one that serves them. Each wr
 then sends a notification when its transaction commits, and the serving process keeps
 one extra connection open that hears them and wakes only the readers waiting on that
 stream. A waiting reader makes no queries until something changes or its wait ends
-(`LONG_POLL_TIMEOUT`, 3 seconds by default), when it reads once more. A notification
+(`RAKAIA_LONG_POLL_TIMEOUT`, as a setting or, when the setting is unset, an
+environment variable; 3 seconds by default), when it reads once more. A notification
 that goes astray — a writing process without the setting, or a listening connection
 that dies — makes a message late by up to that wait, never lost. On other databases
 the setting does nothing. With psycopg 3 it needs version 3.2 or later; psycopg2
@@ -600,9 +601,12 @@ Other limits, all with defaults: a body over `RAKAIA_MAX_BODY_BYTES` (8 MiB;
 `None` for no limit) is refused with `413`, and a live SSE connection is closed
 after `RAKAIA_SSE_MAX_SECONDS` (60; `None` for never) so the client reconnects from
 the last offset it saw. A closed connection also stops the server polling the
-store for it. As with the page size, these settings are read when `get_asgi_app()`
-is called without `options`; `ServerOptions(authorize=..., allowed_origins=...,
-max_body_bytes=..., sse_max_seconds=...)` sets them directly.
+store for it. A long-poll that finds nothing new answers `204` after
+`RAKAIA_LONG_POLL_TIMEOUT` seconds (3 by default; unset, the environment variable of
+the same name decides, or the older `LONG_POLL_TIMEOUT`). As with the page size, these settings are read when
+`get_asgi_app()` is called without `options`; `ServerOptions(authorize=...,
+allowed_origins=..., max_body_bytes=..., sse_max_seconds=..., long_poll_timeout=...)`
+sets them directly.
 
 > **Changed.** This used to be `django_rakaia.protocol_views`, a separate
 > implementation with verb-in-path URLs (`/streams/x/append`), newline-delimited
