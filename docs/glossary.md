@@ -111,8 +111,15 @@ What a stream message carries *alongside* its payload: a **label** (the change t
 envelope says *who/when/how*. The transport ignores it; the event-sourcing layer
 reads it.
 
+`Envelope` is these five fields as one frozen value: `StreamMessage.envelope` and
+`AppendOptions.envelope` read it, and the planned write and the Django store's event
+row hold one.
+
 The Django event table, and the row the Django store builds to write one, call the
-label `event_type`; it is the same field.
+label `event_type`; it is the same field. (`append_event`, `write_enveloped_event` and
+`tests/test_django_rakaia/test_envelope.py` use "envelope" for the act of wrapping a
+payload with these fields before an append; that is the same five fields, not a
+second thing.)
 
 → *[event envelope](event-envelope.md), [ADR 0010](adr/0010-what-crosses-between-the-log-and-the-framework.md)*
 

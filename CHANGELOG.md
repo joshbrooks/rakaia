@@ -15,6 +15,10 @@ runnable demo for each.
   the protocol app takes it from settings, like its other limits, when `get_asgi_app()` is
   called without `options`. As an environment variable it is read too, ahead of the older
   unprefixed `LONG_POLL_TIMEOUT`, so the name matches rakaia's other variables.
+- **An event's envelope is one value.** `Envelope` holds the label, metadata, event
+  time, tags and correlation id together, and `message.envelope` and `options.envelope`
+  give it from a message read back or the options of an append. The separate fields
+  stay where they were. See [The event envelope](docs/event-envelope.md).
 - **The optional abilities of a store are named contracts.** `ReportsGeneration`,
   `AdoptsGeneration` and `ListsStreams` (and `KeepsGeneration` for a consumer's cursor
   store) describe `get_generation`, `adopt_generation`, `list_paths` and the cursor
@@ -24,6 +28,9 @@ runnable demo for each.
 
 ### Changed
 
+- **A planned write (`PlannedWrite`) holds an `Envelope`** instead of the five envelope
+  fields. Reading them by their old names still works; building one with those
+  keywords now raises `TypeError`. See `UPGRADING.md`.
 - **`LONG_POLL_TIMEOUT` is read when the server's options are built, not when the
   protocol server module loads.** Setting the variable after that used to be ignored
   without a word. The variable still works and still defaults to 3 seconds; a value that

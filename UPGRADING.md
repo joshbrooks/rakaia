@@ -29,6 +29,15 @@ now fails at startup instead of quietly keeping 3 seconds.
 `LONG_POLL_TIMEOUT`. Under Django the setting of that name wins over both, when
 `get_asgi_app()` is called without `options`.
 
+## A `PlannedWrite` is built with an `envelope`
+
+`PlannedWrite` holds its label, metadata, event time, tags and correlation id as one
+`Envelope`. Reading `write.label`, `write.tags` and the rest works as before. Building
+one yourself with those keywords (`PlannedWrite(payloads, label=...)`) now raises
+`TypeError`; pass `envelope=Envelope(label=...)` instead. Only a store that plans its own
+writes builds one, and the planners in `rakaia.append_decision` build them for every store in this
+package.
+
 ## A bad event from the latest-row or history builder is `UndecodableEventError`
 
 `project_latest` and `history_effects` raised `json.JSONDecodeError` on an event that

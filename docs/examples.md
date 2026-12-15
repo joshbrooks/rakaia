@@ -223,6 +223,9 @@ No example exercises these yet — a good place to contribute a demo:
   both at once, which is the case this executor exists for.
 - `migrate_all` — copying every stream at once. `migrate_consumer` copies one.
 - `DjangoExecutor(batch_updates=True)` and `DjangoExecutor(normalizers=...)`.
+- `Envelope` — the envelope as one value (`message.envelope`). No example passes an
+  envelope on from a read to a write; `tests/test_django_rakaia/test_envelope_value.py`
+  proves each store reads back what it was sent.
 - `ChangeLabel` and `EnvelopeMetadata` — the named types for an event's change
   label and metadata keys. They annotate fields every example already writes, but
   no example imports them or shows an editor offering the known values.

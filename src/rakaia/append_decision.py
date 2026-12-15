@@ -122,6 +122,8 @@ from .types import (
     AppendOptions,
     ClosedBy,
     ContentTypeMismatch,
+    Envelope,
+    EnvelopeMetadata,
     ProducerAccepted,
     ProducerDuplicate,
     ProducerState,
@@ -269,19 +271,39 @@ class PlannedWrite:
     """One admitted item, as it is to be stored.
 
     ``payloads`` has one entry per stored message: more than one only when a JSON
-    array was split. ``metadata`` has the ambient `provenance()` merged under the
-    item's own, ``tags`` and ``correlation_id`` are already checked, and
-    ``event_ts`` is the producer's time, or None until `AppendPlan.stamped` fills
-    in the store's own. ``close`` is true if this item closes the stream.
+    array was split. ``envelope`` is what each of those messages records: its
+    metadata has the ambient `provenance()` merged under the item's own, its tags
+    and correlation id are already checked, and its ``event_ts`` is the producer's
+    time, or None until `AppendPlan.stamped` fills in the store's own. ``close`` is
+    true if this item closes the stream.
+
+    ``label``, ``metadata``, ``tags``, ``correlation_id`` and ``event_ts`` read the
+    envelope's fields, so code written before it held one still reads the same.
     """
 
     payloads: tuple[bytes, ...]
-    label: str = ""
-    metadata: dict[str, Any] | None = None
-    tags: tuple[str, ...] = ()
-    correlation_id: str | None = None
-    event_ts: float | None = None
+    envelope: Envelope = field(default_factory=Envelope)
     close: bool = False
+
+    @property
+    def label(self) -> str:
+        return self.envelope.label
+
+    @property
+    def metadata(self) -> EnvelopeMetadata | dict[str, Any] | None:
+        return self.envelope.metadata
+
+    @property
+    def tags(self) -> tuple[str, ...]:
+        return self.envelope.tags
+
+    @property
+    def correlation_id(self) -> str | None:
+        return self.envelope.correlation_id
+
+    @property
+    def event_ts(self) -> float | None:
+        return self.envelope.event_ts
 
 
 @dataclass(frozen=True)
@@ -334,7 +356,9 @@ class AppendPlan:
             return list(self.writes), None
         stamp = own_stamp(last_event_ts, now=now)
         return [
-            replace(w, event_ts=stamp) if w is not None and w.event_ts is None else w
+            replace(w, envelope=replace(w.envelope, event_ts=stamp))
+            if w is not None and w.event_ts is None
+            else w
             for w in self.writes
         ], stamp
 
@@ -407,11 +431,13 @@ def plan_appends(
         writes.append(
             PlannedWrite(
                 payloads=tuple(stored),
-                label=opts.label or "",
-                metadata=merge_provenance(opts.metadata),
-                tags=tags,
-                correlation_id=correlation_id,
-                event_ts=opts.event_ts,
+                envelope=Envelope(
+                    label=opts.label or "",
+                    metadata=merge_provenance(opts.metadata),
+                    event_ts=opts.event_ts,
+                    tags=tags,
+                    correlation_id=correlation_id,
+                ),
                 close=item_closes,
             )
         )

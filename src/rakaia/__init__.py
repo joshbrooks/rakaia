@@ -205,6 +205,7 @@ if TYPE_CHECKING:
         ContentTypeMismatch,
         DeleteNotAllowed,
         EmptyJsonArray,
+        Envelope,
         EnvelopeMetadata,
         ExpiryNotAllowed,
         InvalidJson,
@@ -282,6 +283,7 @@ _EXPORTS: dict[str, str] = {
     "CloseResult": "rakaia.types",
     # The event-sourcing envelope's known values
     "ChangeLabel": "rakaia.types",
+    "Envelope": "rakaia.types",
     "EnvelopeMetadata": "rakaia.types",
     # Producer validation
     "ProducerValidationResult": "rakaia.types",
@@ -473,6 +475,7 @@ __all__ = [
     "Effect",
     "EffectCollisionError",
     "EmptyJsonArray",
+    "Envelope",
     "EnvelopeMetadata",
     "Exclude",
     "Executor",

@@ -180,3 +180,9 @@ class TestFanOut:
             ("order/b", 1),
             ("order/a", 2),
         ]
+
+    def test_the_label_is_stored_as_the_event_type(self):
+        stream = Stream.objects.create(stream_id="label/one")
+        event, _ = write_enveloped_event([stream], {"id": 1}, label="renamed")
+        event.refresh_from_db()
+        assert event.event_type == "renamed"

@@ -70,6 +70,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "ClosedBy",
         "StreamMessage",
         "ChangeLabel",
+        "Envelope",
         "EnvelopeMetadata",
         "Poll",
         "PollStatus",

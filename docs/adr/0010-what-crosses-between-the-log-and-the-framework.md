@@ -1,7 +1,7 @@
 # ADR 0010 — What crosses between the log and the framework
 
 - **Status:** Accepted (Josh, 2026-12-15): item 2 option A, item 4 option A, item 7
-  not now. Items 1, 3 and 6 are built.
+  not now. Items 1, 2, 3 and 6 are built.
 - **Date:** 2026-12-15
 - **Deciders:** rakaia maintainers
 - **Related:** [ADR 0002](./0002-framework-vs-protocol-server-boundary.md) (where the
@@ -62,7 +62,7 @@ contracts, kept in the shared vocabulary that both sides may import.** Concretel
    one goes back to "anything".
 2. **The envelope becomes one value** that every path in and out carries. *Decided*
    (Josh, 2026-12-15): option A in the appendix, a frozen `Envelope` with read-only
-   views on messages and options.
+   views on messages and options. *Built*, ahead of item 5.
 3. **Reading an event back is one function**, with one error that names the stream and
    seq. The replay pipeline's own event becomes a named value rather than a bare
    tuple.
@@ -207,7 +207,7 @@ scope here, so each line says what the docs do about it.
 | watermark | Glossary: the Django offset counter. 25 docstrings and docs used it for a consumer's cursor. | Consumer docs, library docstrings and examples now say cursor (2026-12-15); some test docstrings still say watermark. `docs/whats-new.md` keeps the word in its earlier sections, which are not rewritten, and so do accepted ADRs and dated research notes. |
 | generation | A stream's stamp (a uuid, `get_generation`); the comments in the in-memory store also called the first field of its offset, `read_seq` (a count of recreations), an "offset generation". | Glossary *Offset* and the store's comments now say `read_seq`. |
 | stamp | A stream's generation; `StampedOffsetStore`'s whole-app restore stamp; the event time a store fills in (`own_stamp`). | Glossary says "stream stamp" when the first is meant. |
-| label | `label` on every envelope shape but the Django row and `NewEvent`, which say `event_type`. | Glossary *Envelope* notes it. Item 2 (one envelope value) would end it. |
+| label | `label` on every envelope shape but the Django row and `NewEvent`, which say `event_type`. | Glossary *Envelope* notes it. `Envelope` (item 2) says `label`; the Django row keeps its column name. |
 | subject | What a row is about (glossary); the string a registration is matched against; what an outcome is about (`Consumer.subject_of`). | Glossary *Subject* names the two narrower uses. |
 | opts / options | `decide_append(opts)`, everywhere else `options`. | Renamed to `options` (2026-12-15); `decide_append` is not exported. |
 
@@ -219,5 +219,5 @@ Each step is one pull request under about 400 lines, stacked in this order:
 2. Abilities as contracts (item 6). Built.
 3. One decode function and a named pipeline event (item 3). Built.
 4. Replay over messages; `append_and_project` stops reaching into the store (item 5).
-5. The envelope value (item 2), then `seq_of` (item 4). Item 7 waits for the Tasks
-   proposal.
+5. The envelope value (item 2), built ahead of step 4; then `seq_of` (item 4).
+   Item 7 waits for the Tasks proposal.

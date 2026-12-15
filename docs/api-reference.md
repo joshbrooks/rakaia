@@ -58,6 +58,7 @@ page is the contract.
 | `ClosedBy` | `rakaia` | `(producer_id: 'str', epoch: 'int', seq: 'int') -> None` | Tracks which producer tuple closed a stream (for idempotent close). |
 | `StreamMessage` | `rakaia` | `(data: 'bytes', offset: 'str', timestamp: 'float', event_ts: 'float \| None' = None, label: 'ChangeLabel \| str' = '', metadata: 'EnvelopeMetadata \| dict[str, Any] \| None' = None, tags: 'tuple[str, ...]' = (), correlation_id: 'str \| None' = None) -> None` | A single message in a stream. |
 | `ChangeLabel` | `rakaia` | — | — |
+| `Envelope` | `rakaia` | `(label: 'ChangeLabel \| str' = '', metadata: 'EnvelopeMetadata \| dict[str, Any] \| None' = None, event_ts: 'float \| None' = None, tags: 'tuple[str, ...]' = (), correlation_id: 'str \| None' = None) -> None` | What an event says about itself, apart from its body. |
 | `EnvelopeMetadata` | `rakaia` | — | The metadata keys rakaia reads or writes on an event. |
 | `Poll` | `rakaia` | `(messages: 'list[StreamMessage]', cursor: 'str \| None', status: 'PollStatus', generation: 'str \| None' = None) -> None` | The result of polling a stream from a cursor. |
 | `PollStatus` | `rakaia` | — | — |
@@ -147,7 +148,7 @@ page is the contract.
 | `StreamFacts` | `rakaia` | `(closed: 'bool' = False, closed_by: 'ClosedBy \| None' = None, content_type: 'str \| None' = None, last_seq: 'str \| None' = None) -> None` | What the admission rules need to know about a stream, whatever the backend. |
 | `AppendPlan` | `rakaia` | `(verdicts: 'list[AppendVerdict]', writes: 'list[PlannedWrite \| None]', last_seq: 'str \| None' = None, close: 'bool' = False, closed_by: 'ClosedBy \| None' = None, producer_commits: 'dict[str, ProducerAccepted]' = <factory>) -> None` | The decision for a batch of appends (one append is a batch of one) and what to store for it. |
 | `AppendVerdict` | `rakaia` | `(write: 'bool', stream_closed: 'bool' = False, producer_result: 'ProducerValidationResult \| None' = None) -> None` | What the rules decided for one append. |
-| `PlannedWrite` | `rakaia` | `(payloads: 'tuple[bytes, ...]', label: 'str' = '', metadata: 'dict[str, Any] \| None' = None, tags: 'tuple[str, ...]' = (), correlation_id: 'str \| None' = None, event_ts: 'float \| None' = None, close: 'bool' = False) -> None` | One admitted item, as it is to be stored. |
+| `PlannedWrite` | `rakaia` | `(payloads: 'tuple[bytes, ...]', envelope: 'Envelope' = <factory>, close: 'bool' = False) -> None` | One admitted item, as it is to be stored. |
 | `page_of` | `rakaia` | `(messages: 'list[T]', limit: 'int \| None') -> 'tuple[list[T], bool]'` | Cut `messages` to one page: ``(page, up_to_date)``. |
 | `check_page_size` | `rakaia` | `(limit: 'int \| None') -> 'None'` | Raise `ValueError` for a page `limit` below 1; `None` is allowed. |
 | `check_tagged_read` | `rakaia` | `(tags: 'tuple[str, ...]', limit: 'int \| None') -> 'tuple[str, ...]'` | The cleaned `tags` of a `read_tagged` call, or `ValueError` for a bad call. |
@@ -333,6 +334,6 @@ page is the contract.
 
 ## Appendix — coverage
 
-227 exported names across 17 sections. 199 carry a docstring; 28 do not and show `—` above.
+228 exported names across 17 sections. 200 carry a docstring; 28 do not and show `—` above.
 
 Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `MAX_CORRELATION_ID_LENGTH`, `MAX_TAG_LENGTH`, `Normalizer`, `OnDriftPolicy`, `OnErrorPolicy`, `OutcomeStatus`, `PollStatus`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `Stage`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `UpsertOutcome`, `VACUOUS`, `__version__`, `app`.
