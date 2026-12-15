@@ -714,7 +714,15 @@ by `test_append_query_cost.py::test_append_many_is_flat_in_the_batch_size`.
 `rakaia_streamevent`, over Django's own rendering of the key lookup
 (`KeyTransform(key, "data")`, which on Postgres is `data -> 'key'`), so the
 expression is the one the ORM writes and the planner can use it for `=` and `IN`
-on that key. A `->>` text lookup (`__icontains` and the like) is a different
+on that key. It then runs `ANALYZE rakaia_streamevent`: Postgres keeps no
+statistics on an expression until its table is next analysed, and without them
+the planner may pass the index by. On the restore below, a save's newest-link read
+walked every entry (29–45 ms) with the index built but not analysed, and used it
+(1.6 ms through the ORM, round trip included) once the table was analysed, which
+took 263 ms. `ANALYZE` reads a bounded sample and on its own does not block reads
+or writes; without `concurrently=True` the build already blocks writes until the
+migration commits, and the analysis adds its time to that. A `->>` text lookup
+(`__icontains` and the like) is a different
 expression and does not use it. It adds nothing to Django's model state, as
 `RunSQL` would not, so `makemigrations` for rakaia never sees it. A concurrent
 build that failed leaves an invalid index behind; running the step again drops
@@ -728,7 +736,8 @@ project that turns on psycopg's server-side binding gets a generic plan that may
 not use it. On SQLite, Django wraps the lookup in a `JSON_TYPE` test and binds the
 path in the database, so no expression index can match, and the step does nothing
 there. It still refuses `concurrently=True` inside a transaction on every
-database, so a migration missing `atomic = False` fails in SQLite tests too. Measured on 14 December 2026 on a Partisipa restore, one read of the
+database, so a migration missing `atomic = False` fails in SQLite tests too.
+Measured on 14 December 2026 on a Partisipa restore, one read of the
 newest link edge for three sources over 27,138 events: 41.9 ms with no index,
 0.13 ms with it; it built in 78 ms and takes 2.0 MB over 32,635 events. Tagging
 the same events and reading by tag took 0.12 ms, at one more statement and about

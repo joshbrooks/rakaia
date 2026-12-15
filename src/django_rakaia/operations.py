@@ -35,7 +35,8 @@ class AddEventDataIndex(Operation):
     few index pages instead of every event. The index is built from Django's own
     rendering of the key lookup, so it is the expression the ORM writes and the
     planner can use it. It is named ``rakaia_event_data_<key>``, and reversing the
-    migration drops it.
+    migration drops it. After building, it analyses the event table: until then
+    Postgres has no statistics on the expression and the planner may pass the index by.
 
     The values under the key must be small: Postgres refuses an index entry over
     about 2.7 kB, and then refuses the append that would write one, on any stream.
@@ -147,6 +148,13 @@ class AddEventDataIndex(Operation):
             + ("CONCURRENTLY " if self.concurrently else "")
             + f"IF NOT EXISTS {quoted}"
             + sql[len(plain) :]
+        )
+        # Postgres keeps no statistics on an expression until the table is next
+        # analysed, and until then the planner may pass the index by: on a Partisipa
+        # restore a save's lookup walked every entry (29-45 ms) with it built, and
+        # used it (1.6 ms) once analysed.
+        schema_editor.execute(
+            f"ANALYZE {schema_editor.quote_name(model._meta.db_table)}"
         )
 
     def database_backwards(
