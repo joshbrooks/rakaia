@@ -330,6 +330,49 @@ class SignalsNewMessages(Protocol):
 
 
 @runtime_checkable
+class ReportsGeneration(Protocol):
+    """An optional extra for a store that stamps each creation of a stream.
+
+    The stamp (the glossary's *stream stamp*) changes when a stream is deleted or
+    expires and is created again, which its rising offsets do not show. A consumer
+    keeps it beside its cursor to notice that its stream was replaced (#350), and
+    `StampedOffsetStore` builds its offsets from it. A store without it still
+    works; its consumers just cannot report ``replaced``.
+    """
+
+    def get_generation(self, path: str) -> str | None:
+        """The stream's stamp, or None if it is absent or expired."""
+        ...
+
+
+@runtime_checkable
+class AdoptsGeneration(Protocol):
+    """An optional extra for a store that can take another store's stream stamp.
+
+    For `rakaia.migrate` alone: a copy that kept every offset is the same log, so
+    it keeps the original's stamp, and a consumer that has run before carries on
+    rather than reporting the stream as replaced.
+    """
+
+    def adopt_generation(self, path: str, generation: str) -> None:
+        """Give the stream at `path` the stamp `generation`."""
+        ...
+
+
+@runtime_checkable
+class ListsStreams(Protocol):
+    """An optional extra for a store that can list every stream it holds.
+
+    The store protocols describe one stream at a time; `rakaia.migrate.migrate_all`
+    needs this to know what to copy.
+    """
+
+    def list_paths(self) -> list[str]:
+        """Every stream path, in the store's own order."""
+        ...
+
+
+@runtime_checkable
 class CursorStore(ReadableStore, Protocol):
     """A `ReadableStore` that also exposes its current head offset — what a
     subscriber (`poll()`) needs to detect new messages and a rewound log."""

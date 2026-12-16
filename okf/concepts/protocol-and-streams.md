@@ -28,6 +28,11 @@ Imported from `rakaia`:
   alone, and only when the copy kept every offset — so a consumer that ran before
   the migration resumes instead of stopping as `replaced`. A custom target without
   it still migrates, but the consumer stops, and `Migration.notes` says so.
+* `ReportsGeneration`, `AdoptsGeneration`, `ListsStreams` — the optional store
+  abilities above (`get_generation`, `adopt_generation`, `list_paths`) as contracts.
+  Callers check them with `isinstance`; a store qualifies by having the method.
+  `KeepsGeneration` (in `rakaia.consumer`) is the same for a consumer cursor store's
+  `load_generation` / `commit_generation`.
 * `StampedOffsetStore(store, stamp=...)` — wraps a server store so every offset it
   hands out reads `<generation>.<app stamp>_<offset>`; `stamp(path)` is the app's part,
   which it rotates on a restore. An offset under another stamp, or past the tail,

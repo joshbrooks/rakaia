@@ -70,7 +70,12 @@ if TYPE_CHECKING:
         plan_initial_write,
     )
     from .applying import RowAccessor, UpsertOutcome, apply_effects
-    from .consumer import Consumer, ConsumerCursorStore, InMemoryConsumerCursorStore
+    from .consumer import (
+        Consumer,
+        ConsumerCursorStore,
+        InMemoryConsumerCursorStore,
+        KeepsGeneration,
+    )
     from .context import get_provenance, provenance
     from .declared_tables import UndeclaredTableWarning
     from .drift import DriftLedger, OnDriftPolicy
@@ -122,10 +127,13 @@ if TYPE_CHECKING:
     )
     from .protocol_server import ServerOptions, create_app
     from .protocols import (
+        AdoptsGeneration,
         CursorStore,
+        ListsStreams,
         OutcomeStore,
         ProjectionReader,
         ReadableStore,
+        ReportsGeneration,
         StreamServerStore,
         TaggedReads,
         WritableStore,
@@ -248,6 +256,9 @@ _EXPORTS: dict[str, str] = {
     "WritableStore": "rakaia.protocols",
     "StreamServerStore": "rakaia.protocols",
     "TaggedReads": "rakaia.protocols",
+    "ReportsGeneration": "rakaia.protocols",
+    "AdoptsGeneration": "rakaia.protocols",
+    "ListsStreams": "rakaia.protocols",
     "CursorStore": "rakaia.protocols",
     "OutcomeStore": "rakaia.protocols",
     "ProjectionReader": "rakaia.protocols",
@@ -389,6 +400,7 @@ _EXPORTS: dict[str, str] = {
     # The consumer that holds the loop's wiring, so recording cannot be omitted
     "Consumer": "rakaia.consumer",
     "ConsumerCursorStore": "rakaia.consumer",
+    "KeepsGeneration": "rakaia.consumer",
     "InMemoryConsumerCursorStore": "rakaia.consumer",
     # What a store or executor written outside this repo is built from: the same
     # rules the built-in ones share. The suites that hold them to account live
@@ -434,6 +446,7 @@ _EXPORTS: dict[str, str] = {
 # and `test_public_api.py` fail if the two disagree.
 __all__ = [
     # BEGIN generated: __all__ (edit `_EXPORTS`, then run `just exports`)
+    "AdoptsGeneration",
     "AnyEffect",
     "AppendOptions",
     "AppendPlan",
@@ -481,6 +494,8 @@ __all__ = [
     "InvalidOffset",
     "JsonlOutcomeStore",
     "JsonlStreamStore",
+    "KeepsGeneration",
+    "ListsStreams",
     "MAX_CORRELATION_ID_LENGTH",
     "MAX_TAG_LENGTH",
     "MergeKeyError",
@@ -516,6 +531,7 @@ __all__ = [
     "Ref",
     "RefResolver",
     "ReplayResult",
+    "ReportsGeneration",
     "Retire",
     "RowAccessor",
     "RowEffect",

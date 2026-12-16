@@ -166,6 +166,22 @@ of the tags. It must not extend the stream's TTL
 window, and `check_tagged_read` and `pick_tagged` (both exported from `rakaia`) hold the
 argument checks and the matching the built-in stores share.
 
+Three more abilities are optional, and each has a contract a caller checks with
+`isinstance`, so a store qualifies by having the method, without inheriting
+anything:
+
+| Give your store | And it is | Which lets |
+|---|---|---|
+| `get_generation(path)` | `ReportsGeneration` | a consumer notice its stream was deleted and created again, and `StampedOffsetStore` wrap it |
+| `adopt_generation(path, generation)` | `AdoptsGeneration` | `migrate_stream` keep a copied stream's stamp, so consumers resume |
+| `list_paths()` | `ListsStreams` | `migrate_all` find every stream to copy |
+
+A store without one still works; the caller takes its "cannot" branch.
+[ADR 0010](adr/0010-what-crosses-between-the-log-and-the-framework.md) says why the
+check is by contract rather than by method name. A cursor store
+for consumers has the same kind of extra: `load_generation` and
+`commit_generation` make it `KeepsGeneration`.
+
 One check sets the clock by replacing `time.time`, so a store that reads the
 time any other way (`from time import time`, `datetime.now()`) fails the
 event-time checks for no visible reason: call `time.time()`.

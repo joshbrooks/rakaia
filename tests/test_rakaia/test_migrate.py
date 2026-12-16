@@ -243,13 +243,21 @@ class TestAConsumerThatHasRunSurvivesAMigration:
         _seed(files)
 
         class CannotAdopt:
+            # Delegates by name rather than through `__getattr__`: the store
+            # contracts are checked with `isinstance`, which does not see
+            # attributes a `__getattr__` would supply.
             def __init__(self, inner):
                 self._inner = inner
-
-            def __getattr__(self, name):
-                if name == "adopt_generation":
-                    raise AttributeError(name)
-                return getattr(self._inner, name)
+                for name in (
+                    "has",
+                    "create",
+                    "append",
+                    "append_many",
+                    "read",
+                    "get_current_offset",
+                    "get_generation",
+                ):
+                    setattr(self, name, getattr(inner, name))
 
         result = migrate_stream(files, CannotAdopt(other_files), PATH)
 

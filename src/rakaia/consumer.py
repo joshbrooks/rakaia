@@ -47,11 +47,9 @@ class ConsumerCursorStore(Protocol):
     connection must not already be inside the caller's transaction, and a store
     that spells it some other way is silently left unguarded.
 
-    Two more methods are optional and found by name, so a store written before
-    they existed keeps working: ``load_generation(consumer, stream_path)`` and
-    ``commit_generation(consumer, stream_path, generation)`` keep the stream's
-    stamp beside the cursor, which is what lets a consumer notice that its
-    stream was deleted and recreated (#350). Without them it cannot.
+    A store that is also `KeepsGeneration` keeps the stream's stamp beside the
+    cursor, which is what lets a consumer notice that its stream was deleted and
+    recreated (#350). Without it a consumer cannot.
     """
 
     def load(self, consumer: str, stream_path: str) -> str | None:
@@ -61,6 +59,26 @@ class ConsumerCursorStore(Protocol):
     def commit(self, consumer: str, stream_path: str, offset: str) -> None:
         """Persist `offset` as the cursor. Called only after the message it
         belongs to has been applied and any outcome recorded."""
+        ...
+
+
+@runtime_checkable
+class KeepsGeneration(Protocol):
+    """An optional extra for a `ConsumerCursorStore`: the stream's stamp, kept
+    beside the cursor and keyed the same way.
+
+    Optional so that a cursor store written before stamps existed keeps working.
+    `Consumer.run` checks for it and passes the stamp to `consume` when it is there.
+    """
+
+    def load_generation(self, consumer: str, stream_path: str) -> str | None:
+        """The stamp saved with this consumer's cursor, or ``None``."""
+        ...
+
+    def commit_generation(
+        self, consumer: str, stream_path: str, generation: str
+    ) -> None:
+        """Save `generation` as the stamp beside this consumer's cursor."""
         ...
 
 
@@ -144,8 +162,8 @@ class Consumer:
                 applying and committing, delivers the same message again.
             on_error: ``"skip"`` or ``"halt"``. No default, deliberately.
         """
-        load_generation = getattr(self.cursors, "load_generation", None)
-        commit_generation = getattr(self.cursors, "commit_generation", None)
+        cursors = self.cursors
+        keeps = cursors if isinstance(cursors, KeepsGeneration) else None
         return consume(
             self.store,
             self.path,
@@ -158,14 +176,12 @@ class Consumer:
             subject_of=self.subject_of,
             sequence_of=self.sequence_of,
             generation=(
-                None
-                if load_generation is None
-                else load_generation(self.name, self.path)
+                None if keeps is None else keeps.load_generation(self.name, self.path)
             ),
             commit_generation=(
                 None
-                if commit_generation is None
-                else lambda generation: commit_generation(
+                if keeps is None
+                else lambda generation: keeps.commit_generation(
                     self.name, self.path, generation
                 )
             ),

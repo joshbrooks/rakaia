@@ -29,6 +29,21 @@ now fails at startup instead of quietly keeping 3 seconds.
 `LONG_POLL_TIMEOUT`. Under Django the setting of that name wins over both, when
 `get_asgi_app()` is called without `options`.
 
+## A store that forwards through `__getattr__` loses its optional abilities
+
+rakaia now asks whether a store can report a stream's stamp, take one, list its
+streams or report its head through contracts (`ReportsGeneration`,
+`AdoptsGeneration`, `ListsStreams`, `CursorStore`) checked with `isinstance`, where it
+used to look the method up by name. `isinstance` does not see methods a
+`__getattr__` supplies, so a wrapper that forwards to another store that way now
+reads as a store without them. Most places fail quietly: a consumer stops noticing a
+replaced stream, and a migration reports the head as not kept. Two raise `TypeError`:
+`StampedOffsetStore(...)` and `migrate_all`. A cursor store needs both
+`load_generation` and `commit_generation` now; one with only the first no longer has
+its stamp loaded. Give such a wrapper the
+methods it forwards, as real methods or as attributes set in `__init__`. A store that
+defines them itself needs no change.
+
 ---
 
 # 0.14.0

@@ -41,7 +41,7 @@ from typing import Literal
 from .errors import EXCEPTION_TYPE_KEY, UNHANDLED, RakaiaError
 from .offsets import after as offsets_after
 from .outcomes import Outcome
-from .protocols import CursorStore, OutcomeStore
+from .protocols import CursorStore, OutcomeStore, ReportsGeneration
 from .types import StreamMessage
 
 _log = logging.getLogger("rakaia.subscription")
@@ -176,8 +176,7 @@ def generation_of(store: object, path: str) -> str | None:
     happens to have later offsets". Optional on a store, so one written before
     stamps existed keeps working — it just cannot report ``replaced``.
     """
-    getter = getattr(store, "get_generation", None)
-    return None if getter is None else getter(path)
+    return store.get_generation(path) if isinstance(store, ReportsGeneration) else None
 
 
 def _tail(messages: list[StreamMessage], fallback: str) -> str:

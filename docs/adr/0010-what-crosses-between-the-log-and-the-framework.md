@@ -1,7 +1,7 @@
 # ADR 0010 — What crosses between the log and the framework
 
 - **Status:** Accepted (Josh, 2026-12-15): item 2 option A, item 4 option A, item 7
-  not now. Item 1 is built with this ADR.
+  not now. Items 1 and 6 are built.
 - **Date:** 2026-12-15
 - **Deciders:** rakaia maintainers
 - **Related:** [ADR 0002](./0002-framework-vs-protocol-server-boundary.md) (where the
@@ -77,7 +77,12 @@ contracts, kept in the shared vocabulary that both sides may import.** Concretel
 6. **Optional store abilities are named contracts, never method names.** Each ability
    found today by name gets a contract beside the ones that already exist, and the code
    that asks for it checks the contract. A store written before the contract existed
-   still qualifies, because the check is by shape, not by inheritance.
+   still qualifies, because the check is by shape, not by inheritance. A wrapper that
+   forwards through `__getattr__` does not, because `isinstance` looks methods up
+   without calling it. *Built* for the four methods, with an `UPGRADING.md` note.
+   The `using` attribute in the Django consumer stays looked up by name: it is a
+   setting (which database a store writes to), not an ability, and having none
+   means "not database-backed".
 7. **After an append commits, the Django half sends one announcement**, and the live
    broadcast and the proposed Tasks wake-up both listen to it, rather than each being
    wired into the write path by hand. The Postgres wake-up for long-polls stays where it
@@ -205,7 +210,7 @@ scope here, so each line says what the docs do about it.
 Each step is one pull request under about 400 lines, stacked in this order:
 
 1. Item 1, with this ADR. Built.
-2. Abilities as contracts (item 6). No behaviour change.
+2. Abilities as contracts (item 6). Built.
 3. One decode function and a named pipeline event (item 3).
 4. Replay over messages; `append_and_project` stops reaching into the store (item 5).
 5. The envelope value (item 2), then `seq_of` (item 4). Item 7 waits for the Tasks
