@@ -185,6 +185,34 @@ class EnvelopeMetadata(TypedDict, total=False):
 # =============================================================================
 
 
+@dataclass(frozen=True)
+class Envelope:
+    """What an event says about itself, apart from its body.
+
+    The five fields a producer sets in `AppendOptions`, a store writes, and a reader
+    finds on `StreamMessage`, held as one value so a path into or out of the log
+    carries them together instead of copying them one by one. `StreamMessage.envelope`
+    and `AppendOptions.envelope` are read-only views of their own fields; the planned
+    write and the Django store's event row hold one.
+
+    A value, not a door: it checks nothing. Tags and the correlation id are checked
+    where a producer hands them in (`AppendOptions`, `write_enveloped_event`), so an
+    envelope built from those is already clean. Frozen, but ``metadata`` is a dict
+    and can still be changed in place; treat it as read-only.
+    """
+
+    label: ChangeLabel | str = ""
+    """The change label (see `ChangeLabel`); empty for a pure-protocol message."""
+    metadata: EnvelopeMetadata | dict[str, Any] | None = None
+    """Open metadata (see `EnvelopeMetadata`); None when there is none."""
+    event_ts: float | None = None
+    """The event's logical time. None until a store stamps its own."""
+    tags: tuple[str, ...] = ()
+    """The event's tags, sorted when built from ``AppendOptions``."""
+    correlation_id: str | None = None
+    """The business correlation id, if any."""
+
+
 @dataclass
 class StreamMessage:
     """A single message in a stream."""
@@ -232,6 +260,19 @@ class StreamMessage:
     batch import — from ``AppendOptions.correlation_id`` or the ambient
     ``provenance(correlation=...)``. Unrelated to the batch-local correlation of
     ``Upsert(produces=...)`` in `rakaia.effects`."""
+
+    @property
+    def envelope(self) -> Envelope:
+        """This message's envelope fields as one value. A shallow copy: setting a
+        field on the message afterwards does not change an envelope already taken,
+        but changing the ``metadata`` dict in place does."""
+        return Envelope(
+            label=self.label,
+            metadata=self.metadata,
+            event_ts=self.event_ts,
+            tags=self.tags,
+            correlation_id=self.correlation_id,
+        )
 
 
 @dataclass
@@ -486,6 +527,21 @@ class AppendOptions:
     def __post_init__(self) -> None:
         self.tags = clean_tags(self.tags)
         check_correlation_id(self.correlation_id)
+
+    @property
+    def envelope(self) -> Envelope:
+        """The envelope fields of these options as one value.
+
+        A ``correlation_id`` of None here still means "take the ambient one" when
+        appended; the planned write's envelope is where that has been resolved.
+        """
+        return Envelope(
+            label=self.label,
+            metadata=self.metadata,
+            event_ts=self.event_ts,
+            tags=self.tags,
+            correlation_id=self.correlation_id,
+        )
 
 
 @dataclass

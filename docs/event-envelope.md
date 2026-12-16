@@ -57,6 +57,22 @@ and an `event_ts` column holds the logical timestamp. A pure-protocol append (no
 envelope) leaves `metadata` empty, and gets rakaia's own `event_ts` like any other
 append that sets none.
 
+To pass the envelope on as a whole, take it as one value. `message.envelope` and
+`options.envelope` give the five fields as a frozen `Envelope`, so code that copies an
+event's envelope from what it read to what it writes does not have to name each field:
+
+```python
+from rakaia import Envelope
+
+(message,), _ = store.read("submissions/tf")
+envelope: Envelope = message.envelope
+envelope.label, envelope.tags  # the same values as message.label, message.tags
+```
+
+It is a shallow copy (the `metadata` dict is shared, not copied): the fields on the
+message and the options stay where they were, and setting them is still how an append
+says what its envelope is.
+
 ## The envelope timestamp
 
 There are **two** timestamps on a message, and keeping them straight matters for

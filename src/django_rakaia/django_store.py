@@ -31,7 +31,7 @@ import json
 import time
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from asgiref.sync import sync_to_async
@@ -55,6 +55,7 @@ from rakaia.types import (
     AppendOptions,
     AppendResult,
     CloseResult,
+    Envelope,
     ProducerAccepted,
     ProducerState,
     ProducerValidationResult,
@@ -103,17 +104,20 @@ __all__ = [
 class NewEvent:
     """One event row to write, every column already decided.
 
-    ``event_ts`` None means "stamp it": `write_events` fills in rakaia's own
+    The envelope's ``label`` is stored as ``event_type``, with the ``"append"``
+    sentinel when it is empty; this is the one place that happens. An envelope
+    ``event_ts`` of None means "stamp it": `write_events` fills in rakaia's own
     time, under the offset locks.
     """
 
     data: Any
-    event_type: str = _APPEND_EVENT_TYPE
-    metadata: dict[str, Any] | None = None
-    event_ts: float | None = None
+    envelope: Envelope = field(default_factory=Envelope)
     payload_encoding: str | None = None
-    tags: tuple[str, ...] = ()
-    correlation_id: str | None = None
+
+    @property
+    def event_type(self) -> str:
+        """The ``event_type`` column: the label, or ``"append"`` when it is empty."""
+        return self.envelope.label or _APPEND_EVENT_TYPE
 
 
 def write_events(
@@ -164,7 +168,7 @@ def write_events(
             watermarks[stream.stream_id] = stream.lock_watermark()
 
     stamp: float | None = None
-    if any(e.event_ts is None for e in events):
+    if any(e.envelope.event_ts is None for e in events):
         # Read the clock only with the locks held: an earlier read would belong
         # to whichever writer got there first, not to these positions.
         last = [
@@ -187,10 +191,10 @@ def write_events(
         StreamEvent(
             data=e.data,
             event_type=e.event_type,
-            metadata=e.metadata if e.metadata is not None else {},
-            event_ts=e.event_ts if e.event_ts is not None else stamp,
+            metadata=e.envelope.metadata if e.envelope.metadata is not None else {},
+            event_ts=e.envelope.event_ts if e.envelope.event_ts is not None else stamp,
             payload_encoding=e.payload_encoding,
-            correlation_id=e.correlation_id,
+            correlation_id=e.envelope.correlation_id,
         )
         for e in events
     ]
@@ -200,7 +204,7 @@ def write_events(
     StreamEventTag.objects.using(using).bulk_create(
         StreamEventTag(event=row, tag=tag)
         for row, e in zip(rows, events, strict=True)
-        for tag in e.tags
+        for tag in e.envelope.tags
     )
     per_stream = [
         [
@@ -245,12 +249,14 @@ def write_enveloped_event(
         [
             NewEvent(
                 data=data,
-                event_type=label or _APPEND_EVENT_TYPE,
-                metadata=merge_provenance(metadata),
-                event_ts=event_ts,
+                envelope=Envelope(
+                    label=label,
+                    metadata=merge_provenance(metadata),
+                    event_ts=event_ts,
+                    tags=clean_tags(tags),
+                    correlation_id=correlation_for(correlation_id),
+                ),
                 payload_encoding=payload_encoding,
-                tags=clean_tags(tags),
-                correlation_id=correlation_for(correlation_id),
             )
         ],
         using=using,
@@ -697,16 +703,7 @@ class DjangoStreamStore:
             assert first is not None
             (event,), _per_stream = write_events(
                 [locked[path] for path in paths],
-                [
-                    NewEvent(
-                        data=value,
-                        event_type=first.label or _APPEND_EVENT_TYPE,
-                        metadata=first.metadata,
-                        event_ts=first.event_ts,
-                        tags=first.tags,
-                        correlation_id=first.correlation_id,
-                    )
-                ],
+                [NewEvent(data=value, envelope=first.envelope)],
                 using=self._using,
             )
             for path, plan in plans.items():
@@ -734,15 +731,7 @@ class DjangoStreamStore:
         caller resumes from — or None for an item that writes nothing."""
         writes: list[PlannedWrite] = [w for w in plan.writes if w is not None]
         events = [
-            NewEvent(
-                data=value,
-                event_type=write.label or _APPEND_EVENT_TYPE,
-                metadata=write.metadata,
-                event_ts=write.event_ts,
-                payload_encoding=encoding,
-                tags=write.tags,
-                correlation_id=write.correlation_id,
-            )
+            NewEvent(data=value, envelope=write.envelope, payload_encoding=encoding)
             for write in writes
             for value, encoding in (
                 self._stored_value(stream.content_type, payload)

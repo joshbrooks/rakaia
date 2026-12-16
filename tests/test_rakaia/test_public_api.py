@@ -55,6 +55,7 @@ RAKAIA_PUBLIC = {
     "AppendOptions",
     "AppendResult",
     "ChangeLabel",
+    "Envelope",
     "EnvelopeMetadata",
     "ClosedBy",
     "CloseResult",

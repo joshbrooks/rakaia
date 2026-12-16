@@ -27,6 +27,10 @@ Imported from `rakaia`:
   invalid UTF-8,
   checked before anything is written (`ValueError`) — for an append that will be
   written; one refused as closed or fenced out is not checked.
+* `Envelope(label, metadata, event_ts, tags, correlation_id)` — the five fields as one
+  frozen value; `StreamMessage.envelope` and `AppendOptions.envelope` are read-only
+  views of their own fields, and `PlannedWrite.envelope` is what a planned write stores
+  (ADR 0010).
 * An append that sets no `event_ts` gets the store's own stamp, on every store
   (`DjangoStreamStore` included since `0.9.0`). The items of one batch that set
   none share one stamp.
