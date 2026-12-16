@@ -101,6 +101,8 @@ demo:
 demos:
     @echo ">> protocol layer (no Django)"
     @just protocol-demo
+    @echo ">> walkie-talkie — create_app served by uvicorn, no Django, files on disk"
+    @just walkie-talkie-demo
     @echo ">> effect primitives (no Django)"
     @just multi-owner-demo
     @echo ">> sqlite replay — a real database, no Django"
@@ -451,6 +453,16 @@ rakaia port="4437":
 # Protocol layer (no Django): append/read, producer fencing, close, poll cursors
 protocol-demo:
     uv run python examples/protocol_streams/demo.py
+
+# `create_app` without Django (a real uvicorn server, files on disk): live SSE,
+# resuming from an offset, a producer retry, an access check, a restart.
+walkie-talkie-demo:
+    uv run python examples/walkie_talkie/demo.py
+
+# The walkie-talkie page: open it in two tabs and talk.
+walkie-talkie:
+    @echo "Open http://localhost:8005/ in two tabs"
+    uv run uvicorn app:app --app-dir examples/walkie_talkie --host 127.0.0.1 --port 8005 --lifespan off
 
 # Effect primitives (no Django): Ref, reconcile_aggregate(owns=), reconcile_by_key
 multi-owner-demo:

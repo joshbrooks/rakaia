@@ -99,15 +99,17 @@ One command each: seed a stream, replay it, assert the projection.
 
 ### Standalone (no Django)
 
-Scripts with no Django and no server; `sqlite_replay` writes a SQLite file, the
-rest need no database at all. These cover the half of rakaia that isn't Django.
-Every one is zero-dependency except `formkit_emission`, which pulls formkit-ninja
-in through `uv run --with`, because driving another library's real seam is the
-whole point of it.
+Scripts with no Django; `sqlite_replay` writes a SQLite file and
+`walkie_talkie` starts a real server, the rest need no database and no server. These cover the half of rakaia that isn't Django.
+Every one is zero-dependency except two: `walkie_talkie` runs on uvicorn and
+checks itself with httpx, both in the `dev` extra, and `formkit_emission` pulls
+formkit-ninja in through `uv run --with`, because driving another library's real
+seam is the whole point of it.
 
 | Example | Proves | Run |
 |---|---|---|
 | [`protocol_streams`](https://github.com/joshbrooks/rakaia/tree/main/examples/protocol_streams) | `StreamStore` append/read, `append_if_changed`, producer fencing, `close`, `poll` subscriber cursors, CDN cursors | `just protocol-demo` |
+| [`walkie_talkie`](https://github.com/joshbrooks/rakaia/tree/main/examples/walkie_talkie) | `create_app` served by uvicorn with no Django, over a `JsonlStreamStore` (`segment_size`): live SSE, resuming from an offset, a producer retry answered 204, `ServerOptions(authorize=...)` refusing a delete, a restart on the same files; also a page, `just walkie-talkie` | `just walkie-talkie-demo` |
 | [`multi_owner`](https://github.com/joshbrooks/rakaia/tree/main/examples/multi_owner) | `Ref`/`RefResolver`, `reconcile_aggregate(owns=)`, `reconcile_by_key(retire=)`, `check_disjoint_defaults`, routing `ExternalEffect`s | `just multi-owner-demo` |
 | [`sqlite_replay`](https://github.com/joshbrooks/rakaia/tree/main/examples/sqlite_replay) | `SqliteExecutor` and `SqliteProjectionReader`: replay into a SQLite file, a second connection reading it, a failed batch rolling back whole | `just sqlite-replay-demo` |
 | [`formkit_emission`](https://github.com/joshbrooks/rakaia/tree/main/examples/formkit_emission) | formkit-ninja's own `emit`/`wire` decomposition appended to a rakaia log; an absent key and an explicit `null` coming back as different events; `schema_version` never fabricated | `just formkit-emission-demo` |
@@ -187,6 +189,7 @@ example exercises it yet (see [known gaps](#known-gaps)).
 | Live SSE broadcast (Channels) | `chat` |
 | Durable `DjangoStreamStore` (log persisted in the DB) | `formkit_submissions` (stream) |
 | File-backed `JsonlStreamStore` under Django, with the protocol server mounted alongside it for live SSE | `polyglot` |
+| `create_app` without Django, over a `JsonlStreamStore` | `walkie_talkie` |
 | The consuming loop — `Consumer`, `django_consumer`, `run(on_error=…)`, and naming a record with `subject_of` / `sequence_of` | `partisipa_intake` |
 | A consumer meeting a replaced stream (`Consumed.needs_rebuild`) and a transient apply error (`Consumed.transient`) | `consumer_rebuild` |
 | Durable reading position (`ConsumerCursor`, `load_cursor`) and the run's status | `partisipa_intake`, `consumer_rebuild`, `two_workers` |
@@ -260,10 +263,10 @@ No example exercises these yet — a good place to contribute a demo:
   without tripping a check, and none shows one failing, or a case where the
   in-memory rows and the database differ.
 
-- `ServerOptions(authorize=..., allowed_origins=..., max_body_bytes=...,
-  sse_max_seconds=...)` and their `RAKAIA_` settings. Every example that serves the
-  protocol runs open, which is the default; the tests in `whats-new.md` section 33
-  are the only cover. Two side effects of the 0.10.0 server changes: `chat` now signs
+- `ServerOptions(allowed_origins=..., max_body_bytes=..., sse_max_seconds=...)` and
+  the `RAKAIA_` settings behind them and `authorize`. `walkie_talkie` passes an
+  `authorize` hook directly; every other example that serves the protocol runs open,
+  which is the default, and the tests in `whats-new.md` section 33 are the only cover. Two side effects of the 0.10.0 server changes: `chat` now signs
   every visitor in as a demo user (`chat/middleware.py`), because the dashboard's live
   feed needs a login and the sample has none; and `polyglot` tails its stream from
   `offset=0`, so each of its connections, now closed every 60 seconds, replays the

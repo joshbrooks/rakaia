@@ -45,6 +45,7 @@ db.sqlite3
 # The polyglot sample's event log: a folder of JSON-lines files, written at
 # runtime the way db.sqlite3 above is.
 examples/polyglot/streams/
+examples/walkie_talkie/radio-data/
 
 # Collected static files (chat and polyglot samples → WhiteNoise).
 # `just polyglot-serve` runs collectstatic before starting hypercorn.

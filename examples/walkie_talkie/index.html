@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Walkie-talkie — rakaia without Django</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink: #1d2a24; --soft: #5f6f66; --line: #d6dfd9; --bg: #eef3ef; --card: #fff;
+          --go: #2f7d4f; --warn: #b8432f; --amber: #c98a12; --mono: ui-monospace, "SF Mono", Menlo, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 24px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  .lede { color: var(--soft); margin: 0 0 18px; max-width: 760px; }
+  .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  h2 { margin: 0 0 8px; font-size: 17px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  button, select, input { font: inherit; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line); background: #fff; }
+  button { cursor: pointer; }
+  button.go { background: var(--go); color: #fff; border-color: var(--go); font-weight: 600; }
+  button.warn { background: #fbe9e5; border-color: #efc2b8; }
+  input[type=text] { flex: 1; min-width: 180px; }
+  .radio { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .led { width: 14px; height: 14px; border-radius: 50%; background: #aaa; box-shadow: 0 0 0 3px #eee; }
+  .led.on { background: #3bc46b; box-shadow: 0 0 10px #3bc46b; }
+  .led.wait { background: var(--amber); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+  #log { height: 340px; overflow-y: auto; background: #f7faf8; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  .msg { display: flex; gap: 8px; align-items: baseline; padding: 4px 6px; border-radius: 8px; animation: pop .35s ease-out; }
+  .msg.mine { background: #e6f3eb; }
+  @keyframes pop { from { transform: translateY(6px); opacity: 0; } }
+  .off { font: 12px var(--mono); color: var(--soft); min-width: 3.2em; }
+  .who { font-weight: 600; }
+  .note { color: var(--soft); font-style: italic; padding: 4px 6px; }
+  .verdict { margin-top: 8px; padding: 8px 10px; border-radius: 9px; background: #f3f5f4; min-height: 2.4em; }
+  .verdict.good { background: #e6f3eb; } .verdict.bad { background: #fbe9e5; }
+  .file { font: 12px var(--mono); margin: 6px 0 2px; }
+  .bar { display: flex; gap: 3px; }
+  .bar span { width: 18px; height: 14px; border-radius: 3px; background: #cfe3d6; }
+  .bar span.full { background: var(--go); }
+  code { font: 13px var(--mono); background: #f0f3f1; padding: 1px 5px; border-radius: 5px; }
+  footer { color: var(--soft); font-size: 13px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📻 Walkie-talkie</h1>
+  <p class="lede">A plain ASGI app from <code>rakaia.create_app</code>, with no Django and no database. Each
+    channel is a stream kept as files on disk. This page speaks the protocol itself: <code>PUT</code> opens a
+    channel, <code>POST</code> talks, <code>GET ?live=sse</code> listens from any offset. Open it in two tabs.</p>
+
+  <div class="grid">
+    <div class="card">
+      <div class="radio"><span class="led" id="led"></span><b id="status">Off air</b></div>
+      <div class="row">
+        <label>Call sign <input type="text" id="me" style="flex:0;min-width:8em"></label>
+        <select id="channel"><option>alpha</option><option>bravo</option><option>charlie</option></select>
+      </div>
+      <div class="row">
+        <button data-tune="-1">⏮ Tune in from the start</button>
+        <button data-tune="now">⏭ From now on</button>
+        <button data-tune="resume" id="resume">↩ Where I left off</button>
+      </div>
+      <div id="log"><div class="note">Pick a channel and tune in.</div></div>
+      <div class="row">
+        <input type="text" id="say" placeholder="Say something… (Enter to send)">
+        <button class="go" id="talk">🎙 Talk</button>
+        <button id="twice">🫨 Shaky hand (sends twice)</button>
+      </div>
+      <div class="verdict" id="verdict">Every message gets an offset. A listener can come back with the last one it saw
+        and hear only what it missed.</div>
+    </div>
+
+    <div class="card">
+      <h2>🗄 On disk</h2>
+      <p class="lede" style="margin:0">Each channel is a folder of JSONL files of at most <b>5</b> messages
+        each (<code>segment_size=5</code>). Stop the server and start it again: everything is still here.</p>
+      <div id="disk"></div>
+      <h2 style="margin-top:16px">🔐 The access check</h2>
+      <p class="lede" style="margin:0">Anyone may open, talk and listen. The server's access check refuses to
+        delete a channel.</p>
+      <div class="row"><button class="warn" id="delete">🗑 Try to delete this channel</button></div>
+      <div class="verdict" id="delete-verdict">What was said stays said.</div>
+    </div>
+  </div>
+  <footer><code>just walkie-talkie-demo</code> (in CI) checks the same claims against a real server. Source:
+    <code>examples/walkie_talkie/app.py</code>.</footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+const names = ["Kea", "Tui", "Weka", "Kiwi", "Ruru", "Kākā", "Pīwakawaka"];
+$("me").value = localStorage.getItem("me") || `${names[Math.floor(Math.random() * names.length)]}-${Math.floor(Math.random() * 90 + 10)}`;
+$("me").addEventListener("change", () => localStorage.setItem("me", $("me").value));
+
+let source = null, lastOffset = null, retry = null, tuning = 0;
+// One producer per tab: an id for this tab, and a sequence number per channel
+// that goes up by one with each message. A retry reuses the number.
+const tab = crypto.randomUUID().slice(0, 8);
+const nextSeq = {};
+const url = () => `/streams/radio/${$("channel").value}`;
+const savedKey = () => `offset:${$("channel").value}`;
+
+function status(state, text) { $("led").className = `led ${state}`; $("status").textContent = text; }
+function verdict(id, good, text) { $(id).className = `verdict ${good ? "good" : "bad"}`; $(id).textContent = text; }
+
+async function openChannel() {
+  // PUT is idempotent for the same content type: 201 the first time, 200 after.
+  const r = await fetch(url(), { method: "PUT", headers: { "content-type": "application/json" } });
+  return r.status;
+}
+
+async function tune(from) {
+  const mine = ++tuning;
+  if (source) source.close();
+  clearTimeout(retry);
+  await openChannel();
+  if (mine !== tuning) return;  // a later click took over while this one waited
+  let offset = from;
+  if (from === "resume") offset = localStorage.getItem(savedKey()) || "-1";
+  $("log").replaceChildren(el("div", "note", offset === "now" ? "Listening from now on…" :
+    offset === "-1" ? "Playing the channel from the start…" : `Picking up at offset ${Number(offset)}: only what you missed…`));
+  listen(offset);
+  drawDisk();
+}
+
+function listen(offset) {
+  status("wait", "Tuning…");
+  // Each message is shown with the offset it sits at, which is the offset seen
+  // just before it: the start, the saved one, or the last control frame's.
+  lastOffset = offset === "now" ? null : offset === "-1" ? "0" : offset;
+  source = new EventSource(`${url()}?offset=${encodeURIComponent(offset)}&live=sse`);
+  source.addEventListener("data", (e) => {
+    for (const m of JSON.parse(e.data)) show(m);
+  });
+  source.addEventListener("control", (e) => {
+    const c = JSON.parse(e.data);
+    lastOffset = c.streamNextOffset;
+    localStorage.setItem(savedKey(), lastOffset);
+    status("on", `On air: channel ${$("channel").value}, next offset ${Number(lastOffset)}`);
+  });
+  source.onerror = () => {
+    // The server ends a live read after a while, and a restart drops it. Pick
+    // up from the last offset a control frame confirmed.
+    source.close();
+    status("wait", "Signal lost: reconnecting from where it stopped…");
+    retry = setTimeout(() => listen(lastOffset ?? offset), 1500);
+  };
+}
+
+function show(m) {
+  const line = el("div", `msg ${m.from === $("me").value ? "mine" : ""}`);
+  line.append(el("span", "off", `#${Number(lastOffset ?? 0)}`), el("span", "who", m.from), el("span", "", m.text));
+  $("log").append(line);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+async function talk(times) {
+  const text = $("say").value.trim();
+  if (!text) { verdict("verdict", false, "Say something first."); return; }
+  await openChannel();
+  const body = JSON.stringify({ from: $("me").value, text });
+  // A producer id and sequence number make a retry safe: the server keeps the
+  // first copy and answers a repeat of the same number with 204, appending nothing.
+  // Headers must be plain ASCII, and a call sign may be "Kākā".
+  const id = `${encodeURIComponent($("me").value)}-${tab}`, key = `${id}|${$("channel").value}`;
+  const seq = nextSeq[key] ?? 0;
+  nextSeq[key] = seq + 1;
+  const producer = { "Producer-Id": id, "Producer-Epoch": "0", "Producer-Seq": String(seq) };
+  const answers = [];
+  try {
+    for (let i = 0; i < times; i++) {
+      const r = await fetch(url(), { method: "POST", headers: { "content-type": "application/json", ...producer }, body });
+      answers.push(r.status);
+    }
+  } catch (e) {
+    answers.push("no answer");
+  }
+  if (answers[0] !== 200) {
+    // Nothing was kept, so hand the number back: skipping one would make the
+    // server refuse every later message from this tab as a gap (409).
+    if (nextSeq[key] === seq + 1) nextSeq[key] = seq;
+    verdict("verdict", false, `Not sent (${answers[0]}). Try again: the same number will be used.`);
+    return;
+  }
+  $("say").value = "";
+  if (times === 2) {
+    verdict("verdict", answers[0] === 200 && answers[1] === 204,
+      `Sent twice as ${id}, sequence number ${seq} both times: the server answered ${answers.join(" then ")}. ` +
+      `The first was kept and the second recognised as a repeat, so the channel heard it once.`);
+  } else {
+    verdict("verdict", answers[0] === 200, `Sent (${answers[0]}). It goes to every tab tuned to ${$("channel").value}.`);
+  }
+  drawDisk();
+}
+
+async function drawDisk() {
+  const disk = await fetch("/disk").then((r) => r.json());
+  const files = disk[`/radio/${$("channel").value}`] || [];
+  const box = $("disk"); box.replaceChildren();
+  if (!files.length) { box.append(el("div", "note", "Nothing said on this channel yet.")); return; }
+  for (const f of files) {
+    box.append(el("div", "file", `${f.file} — ${f.lines} message${f.lines === 1 ? "" : "s"}`));
+    const bar = el("div", "bar");
+    for (let i = 0; i < 5; i++) bar.append(el("span", i < f.lines ? "full" : ""));
+    box.append(bar);
+  }
+}
+
+document.querySelectorAll("[data-tune]").forEach((b) => b.addEventListener("click", () => tune(b.dataset.tune)));
+$("channel").addEventListener("change", () => tune("resume"));
+$("talk").addEventListener("click", () => talk(1));
+$("twice").addEventListener("click", () => talk(2));
+$("say").addEventListener("keydown", (e) => { if (e.key === "Enter") talk(1); });
+$("delete").addEventListener("click", async () => {
+  const r = await fetch(url(), { method: "DELETE" });
+  verdict("delete-verdict", r.status === 403, `The server answered ${r.status}: ${await r.text()}`);
+});
+tune("resume");
+</script>
+</body>
+</html>
