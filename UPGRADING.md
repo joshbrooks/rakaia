@@ -15,7 +15,7 @@ ones you are crossing.
 
 ---
 
-# Unreleased
+# 0.16.0
 
 ## `LONG_POLL_TIMEOUT` now takes effect when set late
 

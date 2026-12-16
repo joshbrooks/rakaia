@@ -1705,6 +1705,36 @@ $ uv run pytest tests/test_django_rakaia/test_integration_entry_point.py tests/t
 
 ---
 
+## 52. Pass an event's envelope on as one value
+
+**The problem.** Code that reads an event and writes another carrying the same
+label, metadata, time, tags and correlation id had to copy five fields one by one,
+and a field added later was silently left behind.
+
+Take the envelope as one value instead:
+
+```python
+from rakaia import Envelope
+
+(message,), _ = store.read("submissions/tf")
+envelope: Envelope = message.envelope
+envelope.label, envelope.tags  # the same values as message.label, message.tags
+```
+
+`options.envelope` gives the same value from an append's `AppendOptions`. A store
+that plans its own writes now builds a `PlannedWrite` with `envelope=Envelope(...)`;
+see [Upgrading](https://github.com/joshbrooks/rakaia/blob/main/UPGRADING.md).
+
+**See it.** No example covers it yet; the tests prove it:
+
+```console
+$ uv run pytest tests/test_django_rakaia/test_envelope_value.py -q
+```
+
+→ Deep dive: [The event envelope](event-envelope.md#payload-vs-envelope)
+
+---
+
 ## Where to go next
 
 - Want the reference for handlers, upcasters and drift? → [Versioned handlers](versioned-handlers.md)
