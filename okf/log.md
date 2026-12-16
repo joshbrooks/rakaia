@@ -2,6 +2,10 @@
 
 ## 2026-12-16
 
+* **Update**: [walkie_talkie](examples/walkie-talkie.md) — a new example: `create_app`
+  served by uvicorn with no Django, over a `JsonlStreamStore` with a small `segment_size`,
+  and an `authorize` hook passed to `ServerOptions` directly (`just walkie-talkie-demo`,
+  page at `just walkie-talkie`).
 * **Update**: [orders](examples/orders.md) — the tea shop (`just shop-demo`, page at
   `just shop`): the first examples to call `append_and_project`, `fold_events` and
   `deny_database_access`, and to show the read-only admin refusing a superuser.
