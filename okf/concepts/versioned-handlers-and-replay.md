@@ -28,6 +28,10 @@ Imported from `rakaia`:
   stage's per-event handlers (`fn(reader)` or `fn(reader, touched)`).
 * `register_upcaster` / `upcast` — normalise old event shapes before handlers run.
 * `replay(store, stream_path, executor, *, reader=…, on_drift=…, start_seq, end_seq)`.
+* `replay_messages(messages, stream_path, executor, *, first_seq=…)` — replay messages
+  a caller already holds (`AppendResult.messages`, a page, a hand-built list), numbering
+  the first `first_seq` so handler versions match a full replay. `replay()` is a read
+  followed by it.
 * `merge_replay(store, stream_paths, executor, *, order_key=…)` — replay N streams
   in one deterministic total order (`order_key=ENVELOPE_TS` for envelope time).
 * Drift fingerprints (`rakaia.source_hash.fingerprint_handler`) cover a handler's source, the

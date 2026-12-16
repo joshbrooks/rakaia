@@ -15,6 +15,19 @@ ones you are crossing.
 
 ---
 
+# Unreleased
+
+## A store you wrote yourself must fill `AppendResult.messages`
+
+The protocol server's store contract (`ServerStoreContract`) now checks that each
+append's result lists every message it stored, oldest first, and an empty tuple when
+nothing was written. A store that only sets `message` fails that one test. Build the
+result as `AppendResult(message=stored[-1] if stored else None, messages=tuple(stored),
+...)`; [Write your own store](docs/write-your-own-store.md) shows it. Nothing else
+changes for such a store, and nothing changes for a caller of the three built-in ones.
+
+---
+
 # 0.16.0
 
 ## `LONG_POLL_TIMEOUT` now takes effect when set late

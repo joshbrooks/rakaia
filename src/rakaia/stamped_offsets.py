@@ -193,7 +193,11 @@ class StampedOffsetStore:
         if prefix is None:
             # Absent before the write, there now: created in between.
             prefix = self._prefix(path)
-        return replace(result, message=self._messages_out(prefix, [result.message])[0])
+        return replace(
+            result,
+            message=self._messages_out(prefix, [result.message])[0],
+            messages=tuple(self._messages_out(prefix, list(result.messages))),
+        )
 
     def close_stream(self, path: str, **kwargs: Any) -> CloseResult | None:
         prefix = self._prefix_if_present(path)

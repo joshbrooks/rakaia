@@ -46,7 +46,6 @@ from rakaia.append_decision import (
     own_stamp,
     plan_appends,
     plan_initial_write,
-    split_payload,
 )
 from rakaia.context import correlation_for, merge_provenance
 from rakaia.json_mode import is_json_content_type
@@ -339,6 +338,15 @@ class DjangoStreamStore:
         #: Whether every stream here is kept for good (see `rakaia.stream_rules`).
         #: None, the default, reads `RAKAIA_PERMANENT_STREAMS` on every call.
         self.permanent = permanent
+
+    @property
+    def using(self) -> str | None:
+        """The database alias this store reads and writes; None is the default.
+
+        Pair it with ``DjangoExecutor(using=store.using)`` to project in the
+        same transaction as an append, as `append_and_project` does.
+        """
+        return self._using
 
     @property
     def _permanent(self) -> bool:
@@ -725,10 +733,10 @@ class DjangoStreamStore:
 
     def _write_plan(
         self, stream: Stream, plan: AppendPlan
-    ) -> list[tuple[StreamMessage, int] | None]:
-        """Write the plan's events, returning per item the last message it
-        became, with its event id — the stream's new head, which is what a
-        caller resumes from — or None for an item that writes nothing."""
+    ) -> list[tuple[tuple[StreamMessage, ...], int] | None]:
+        """Write the plan's events, returning per item the messages it became,
+        oldest first, with the last one's event id, or None for an item that
+        writes nothing."""
         writes: list[PlannedWrite] = [w for w in plan.writes if w is not None]
         events = [
             NewEvent(data=value, envelope=write.envelope, payload_encoding=encoding)
@@ -739,15 +747,20 @@ class DjangoStreamStore:
             )
         ]
         _rows, (entries,) = write_events([stream], events)
-        results: list[tuple[StreamMessage, int] | None] = []
+        results: list[tuple[tuple[StreamMessage, ...], int] | None] = []
         cursor = 0
         for write in plan.writes:
             if write is None or not write.payloads:
                 results.append(None)
                 continue
+            mine = entries[cursor : cursor + len(write.payloads)]
             cursor += len(write.payloads)
-            last = entries[cursor - 1]
-            results.append((message_of(last, tags=write.tags), last.event.id))
+            results.append(
+                (
+                    tuple(message_of(entry, tags=write.tags) for entry in mine),
+                    mine[-1].event.id,
+                )
+            )
         return results
 
     # =========================================================================
@@ -813,7 +826,8 @@ class DjangoStreamStore:
         database, so it never raises for a missing stream; a non-empty one raises
         ``StreamNotFound`` for one. In JSON mode an item whose body is a
         top-level array flattens into one row per element, so a batch of N items
-        can write more than N rows, and that item's result carries the last.
+        can write more than N rows; that item's result lists them all in
+        ``messages`` and carries the last as ``message``.
         """
         items = list(events)
         if not items:
@@ -846,10 +860,11 @@ class DjangoStreamStore:
             for verdict, write, landed in zip(
                 plan.verdicts, plan.writes, written, strict=True
             ):
-                message, event_id = landed if landed is not None else (None, None)
+                stored, event_id = landed if landed is not None else ((), None)
                 results.append(
                     AppendResult(
-                        message=message,
+                        message=stored[-1] if stored else None,
+                        messages=stored,
                         stream_closed=write.close if write else verdict.stream_closed,
                         producer_result=verdict.producer_result,
                         event_id=event_id,
@@ -915,26 +930,15 @@ class DjangoStreamStore:
             entries = entries[:limit]
         return [message_of(entry) for entry in entries]
 
-    def _just_appended(self, path: str, data: bytes) -> tuple[int, list[StreamMessage]]:
-        """The messages the last append of `data` to `path` stored, oldest first,
-        and the position the first of them has in ``read(path)``.
+    def _count_before(self, path: str, offset: str) -> int:
+        """How many of `path`'s messages come before `offset`: the position the
+        message stored at `offset` has in ``read(path)``.
 
-        For `django_rakaia.append_and_project`, called inside the transaction that
-        appended, so the stream row is still locked and no other writer can have
-        added to it since: the newest messages are this append's. There is one per
-        element when a JSON stream flattened an array, so the count comes from
-        `split_payload`, the rule the append itself used.
+        For `django_rakaia.append_and_project`, which numbers the events it just
+        appended by it.
         """
         stream = self._require(path)
-        count = len(split_payload(stream.content_type, data))
-        total = stream.entries.count()
-        newest = list(
-            stream.entries.select_related("event")
-            .prefetch_related("event__tags")
-            .order_by("-offset")[:count]
-        )
-        newest.reverse()
-        return total - len(newest), [message_of(entry) for entry in newest]
+        return stream.entries.filter(offset__lt=self._parse_offset(offset)).count()
 
     def _read_since(
         self, stream: Stream, offset: str | None = None, *, limit: int | None = None

@@ -309,11 +309,12 @@ class StreamStore:
 
         return [
             AppendResult(
-                message=message,
+                message=stored[-1] if stored else None,
                 stream_closed=write.close if write else verdict.stream_closed,
                 producer_result=verdict.producer_result,
+                messages=stored,
             )
-            for verdict, write, message in zip(
+            for verdict, write, stored in zip(
                 plan.verdicts, plan.writes, messages, strict=True
             )
         ]
@@ -513,22 +514,21 @@ class StreamStore:
 
     def _write_plan(
         self, stream: Stream, plan: AppendPlan
-    ) -> list[StreamMessage | None]:
-        """Store the plan's writes, returning per item the last message it
-        became — the stream's new head, which is what a caller resumes from —
-        or None for an item that writes nothing."""
+    ) -> list[tuple[StreamMessage, ...]]:
+        """Store the plan's writes, returning per item the messages it became,
+        oldest first; empty for an item that writes nothing."""
         writes, stamp = plan.stamped(self._last_event_ts.get(stream.path), time.time())
         if stamp is not None:
             self._last_event_ts[stream.path] = stamp
-        return [self._store(stream, w) if w is not None else None for w in writes]
+        return [self._store(stream, w) if w is not None else () for w in writes]
 
-    def _store(self, stream: Stream, write: PlannedWrite) -> StreamMessage | None:
+    def _store(self, stream: Stream, write: PlannedWrite) -> tuple[StreamMessage, ...]:
         json_mode = is_json_content_type(stream.content_type)
         parts = stream.current_offset.split("_")
         read_seq = int(parts[0])
         byte_offset = int(parts[1])
         append_time = time.time()
-        message: StreamMessage | None = None
+        stored: list[StreamMessage] = []
         for payload in write.payloads:
             # A JSON-mode offset is a position in the *response* body, where the
             # payloads are joined by commas — so each message advances the byte
@@ -549,7 +549,8 @@ class StreamStore:
             )
             self._messages.setdefault(stream.path, []).append(message)
             stream.current_offset = new_offset
-        return message
+            stored.append(message)
+        return tuple(stored)
 
     @staticmethod
     def _check_offset(offset: str) -> None:

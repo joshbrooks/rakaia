@@ -918,9 +918,9 @@ class JsonlStreamStore:
 
     def _write_plan(
         self, meta: _Meta, buffer: list[dict[str, Any]], plan: AppendPlan
-    ) -> list[StreamMessage | None]:
-        """Buffer the plan's writes, returning per item the last message it
-        became, or None for an item that writes nothing.
+    ) -> list[tuple[StreamMessage, ...]]:
+        """Buffer the plan's writes, returning per item the messages it became,
+        oldest first; empty for an item that writes nothing.
 
         Runs under the stream's file lock, which makes reading and advancing
         `meta.last_event_ts` safe.
@@ -929,12 +929,12 @@ class JsonlStreamStore:
         if stamp is not None:
             meta.last_event_ts = stamp
         append_time = time.time()
-        results: list[StreamMessage | None] = []
+        results: list[tuple[StreamMessage, ...]] = []
         for write in writes:
             if write is None:
-                results.append(None)
+                results.append(())
                 continue
-            message: StreamMessage | None = None
+            stored: list[StreamMessage] = []
             for payload in write.payloads:
                 meta.head += 1
                 offset = PLAIN.render(meta.head)
@@ -954,17 +954,19 @@ class JsonlStreamStore:
                 if write.correlation_id is not None:
                     record["correlation_id"] = write.correlation_id
                 buffer.append(record)
-                message = StreamMessage(
-                    data=payload,
-                    offset=offset,
-                    timestamp=append_time,
-                    event_ts=write.event_ts,
-                    label=write.label,
-                    metadata=write.metadata,
-                    tags=write.tags,
-                    correlation_id=write.correlation_id,
+                stored.append(
+                    StreamMessage(
+                        data=payload,
+                        offset=offset,
+                        timestamp=append_time,
+                        event_ts=write.event_ts,
+                        label=write.label,
+                        metadata=write.metadata,
+                        tags=write.tags,
+                        correlation_id=write.correlation_id,
+                    )
                 )
-            results.append(message)
+            results.append(tuple(stored))
         return results
 
     def _producer_state(self, meta: _Meta, producer_id: str | None):
@@ -1037,11 +1039,12 @@ class JsonlStreamStore:
                     meta.closed_by = plan.closed_by
                 return [
                     AppendResult(
-                        message=message,
+                        message=stored[-1] if stored else None,
                         stream_closed=write.close if write else verdict.stream_closed,
                         producer_result=verdict.producer_result,
+                        messages=stored,
                     )
-                    for verdict, write, message in zip(
+                    for verdict, write, stored in zip(
                         plan.verdicts, plan.writes, messages, strict=True
                     )
                 ]

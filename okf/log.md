@@ -1,5 +1,11 @@
 # Directory Update Log
 
+## 2026-12-17
+
+* **Update**: [Versioned handlers & replay](concepts/versioned-handlers-and-replay.md) —
+  `replay_messages`, replay over messages a caller already holds, and
+  `AppendResult.messages`, every message an append stored (ADR 0010 item 5).
+
 ## 2026-12-16
 
 * **Update**: [walkie_talkie](examples/walkie-talkie.md) — a new example: `create_app`

@@ -171,6 +171,7 @@ if TYPE_CHECKING:
         TouchedSubject,
         merge_replay,
         replay,
+        replay_messages,
     )
     from .response_cursor import (
         CursorOptions,
@@ -364,6 +365,7 @@ _EXPORTS: dict[str, str] = {
     "UPCASTERS_META_STREAM": "rakaia.registry",
     # Versioned handlers — replay
     "replay": "rakaia.replaying",
+    "replay_messages": "rakaia.replaying",
     "merge_replay": "rakaia.replaying",
     "ENVELOPE_TS": "rakaia.replaying",
     "ReplayResult": "rakaia.replaying",
@@ -619,6 +621,7 @@ __all__ = [
     "register_simple",
     "register_upcaster",
     "replay",
+    "replay_messages",
     "reported_expiry",
     "reset_default_registries",
     "seed_stream",

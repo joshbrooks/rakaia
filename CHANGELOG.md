@@ -9,6 +9,19 @@ runnable demo for each.
 
 ## [Unreleased]
 
+### Added
+
+- **Replay events you already hold.** `replay_messages(messages, stream_path, executor,
+  first_seq=...)` runs a list of messages through the handlers, numbering the first one
+  `first_seq` so each gets the handler version a full replay would give it. `replay()` is
+  now a read followed by it, and `fold_events` and `append_and_project` call it directly
+  instead of wrapping their events in a throwaway store.
+- **An append reports every message it stored.** `AppendResult.messages` lists them,
+  oldest first: one, or one per element when a JSON stream splits an array. `message`
+  is still the last of them. The store contract suite for the protocol server checks it.
+- **`DjangoStreamStore.using`** names the database alias the store writes to, so a
+  caller can project in the same transaction as an append.
+
 ### Fixed
 
 - **The admin sidebar says "Stream entries", not "Stream entrys".** Migration

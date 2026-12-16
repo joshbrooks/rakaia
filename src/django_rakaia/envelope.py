@@ -6,8 +6,8 @@ and neither is hard enough to be interesting or short enough to be safe:
 * **Append an enveloped event** — JSON-encode the payload with Django's encoder,
   create the stream if it isn't there, wrap the label/actor/timestamp in an
   `AppendOptions`.
-* **Fold a batch live** — seed a scratch in-memory `StreamStore`, then `replay()`
-  it through a handler registry with a reader bound, so a projection can be
+* **Fold a batch live** — encode the events as messages and `replay_messages()`
+  them through a handler registry with a reader bound, so a projection can be
   materialised at write time using the same handlers a rebuild will use.
 
 The first production consumer wrote the append ~37 times across 18 files and the
@@ -31,10 +31,11 @@ from typing import Any
 
 from django.core.serializers.json import DjangoJSONEncoder
 
-from rakaia import AppendOptions, AppendResult, seed_stream
+from rakaia import AppendOptions, AppendResult
 from rakaia.protocols import ProjectionReader, WritableStore
 from rakaia.registry import HandlerRegistry
-from rakaia.replaying import replay_numbered_from
+from rakaia.replaying import replay_messages
+from rakaia.types import StreamMessage
 
 #: The in-memory stream path a live fold replays through.
 #:
@@ -126,11 +127,11 @@ def fold_events(
 ) -> None:
     """Project ``events`` now, through the handlers a replay would use.
 
-    Seeds a throwaway in-memory `StreamStore` with ``events`` in list order and
-    replays it through ``registry`` — staged, and reader-bound when ``reader`` is
-    given so stage-1 handlers resolve against the rows stage 0 just wrote.
+    Encodes ``events`` as messages, in list order, and replays them through
+    ``registry`` with `replay_messages` — staged, and reader-bound when ``reader``
+    is given so stage-1 handlers resolve against the rows stage 0 just wrote.
 
-    ``scratch_path`` must match the ``event_match`` the registry's handlers were
+    ``scratch_path`` is the match string, and must match the ``event_match`` the registry's handlers were
     registered against, or nothing fires. It defaults to `SCRATCH_PATH`; register
     against that same constant rather than repeating the string.
 
@@ -146,9 +147,9 @@ def fold_events(
     write time has two implementations of one projection, and a rebuild that
     disagrees with live is then indistinguishable from a rebuild that is correct.
 
-    The scratch store is in-memory and fresh per call: a fold leaves nothing in
-    the durable log (append separately, with `append_event`, if the event should
-    also be recorded), and successive folds cannot replay each other's events.
+    A fold stores nothing: it leaves nothing in the durable log (append
+    separately, with `append_event`, if the event should also be recorded), and
+    successive folds cannot replay each other's events.
 
     ``executor`` defaults to a `DjangoExecutor`. Pass a `CollectingExecutor` to
     see what a fold *would* write without writing it.
@@ -158,14 +159,19 @@ def fold_events(
 
     from .effect_executor import DjangoExecutor
 
-    scratch = seed_stream(
-        scratch_path,
-        [(event, AppendOptions(label=label)) for event in events],
-        encoder=DjangoJSONEncoder,
-    )
-
-    replay_numbered_from(
-        scratch,
+    # Encoded as `append_event` would store them; the offsets are positions in
+    # this list and are never read.
+    messages = [
+        StreamMessage(
+            data=json.dumps(event, cls=DjangoJSONEncoder).encode("utf-8"),
+            offset=str(index),
+            timestamp=0.0,
+            label=label,
+        )
+        for index, event in enumerate(events)
+    ]
+    replay_messages(
+        messages,
         scratch_path,
         executor or DjangoExecutor(),
         first_seq=start_seq,

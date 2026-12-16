@@ -73,7 +73,10 @@ contracts, kept in the shared vocabulary that both sides may import.** Concretel
 5. **The framework can be handed events, not only a store.** Replay over a list of
    messages becomes a public entry point; reading a stream and replaying it is that,
    plus a read. Writing and projecting in one step then needs no pretend store and no
-   private parts of the Django store.
+   private parts of the Django store. *Built:* `replay_messages`, fed by
+   `AppendResult.messages` (every message an append stored) and the store's public
+   `using`. Until item 4, `append_and_project` still asks the Django store privately how
+   many entries come before its first new one.
 6. **Optional store abilities are named contracts, never method names.** Each ability
    found today by name gets a contract beside the ones that already exist, and the code
    that asks for it checks the contract. A store written before the contract existed
@@ -219,5 +222,6 @@ Each step is one pull request under about 400 lines, stacked in this order:
 2. Abilities as contracts (item 6). Built.
 3. One decode function and a named pipeline event (item 3). Built.
 4. Replay over messages; `append_and_project` stops reaching into the store (item 5).
+   Built, except the count of earlier entries, which stays private until `seq_of`.
 5. The envelope value (item 2), built ahead of step 4; then `seq_of` (item 4).
    Item 7 waits for the Tasks proposal.
