@@ -13,6 +13,8 @@ what CI asserts.
   taxed as a rebuild would.
 * **The vault** — `locked_rebuild`: a rebuild under `deny_database_access`, in
   which a handler that quietly reads the database is caught by name.
+* **The ledger** — `tear_out_a_page`: `django_rakaia`'s admin shows the log, and
+  even a superuser cannot add, change or delete an event there.
 
 The log is a `DjangoStreamStore`. This project's default store is in-memory, and
 only the database store can commit an event together with its rows.
@@ -21,6 +23,7 @@ only the database store can commit an event together with its rows.
 from __future__ import annotations
 
 import json
+import logging
 import time
 import uuid
 import warnings
@@ -52,6 +55,7 @@ from .seed import TAX_CHANGE_SEQ
 
 STREAM = "orders"
 COLUMNS = ("status", "subtotal", "tax_rate", "tax", "total", "loyalty_points")
+LABEL = "order"  # every sale's label: what the admin's Type column shows
 MENU = {
     "TEA-EARL": "6.00",
     "TEA-GREEN": "5.00",
@@ -142,7 +146,10 @@ def place(order: dict[str, Any], options: AppendOptions | None = None) -> Placed
     started = time.perf_counter()
     try:
         appended, projected = append_and_project(
-            STREAM, json.dumps(order).encode(), options, store=s
+            STREAM,
+            json.dumps(order).encode(),
+            options or AppendOptions(label=LABEL),
+            store=s,
         )
     except Exception as exc:  # the demo reports any refusal, whatever raised it
         return Placed(
@@ -180,7 +187,10 @@ def place(order: dict[str, Any], options: AppendOptions | None = None) -> Placed
 def send_twice(order: dict[str, Any]) -> tuple[Placed, Placed]:
     """The same save, sent twice by one till (same producer id and seq)."""
     options = AppendOptions(
-        producer_id=f"till-{uuid.uuid4().hex[:6]}", producer_epoch=0, producer_seq=0
+        label=LABEL,
+        producer_id=f"till-{uuid.uuid4().hex[:6]}",
+        producer_epoch=0,
+        producer_seq=0,
     )
     return place(order, options), place(order, options)
 
@@ -276,7 +286,7 @@ def serve_crowd(orders: list[dict[str, Any]], *, preview: bool) -> Imported:
         # taken before the appends can be overtaken by another save, and the
         # batch would then be taxed by positions it does not hold.
         for order in orders:
-            s.append(STREAM, json.dumps(order).encode())
+            s.append(STREAM, json.dumps(order).encode(), AppendOptions(label=LABEL))
         start_seq = len(s.read(STREAM)[0]) - len(orders)
         fold_events(orders, registry, scratch_path=STREAM, start_seq=start_seq)
     rows = table()
@@ -370,3 +380,81 @@ def _guard_is_armed() -> bool:
     except AmbientDatabaseAccess:
         return True
     return False
+
+
+# -- the ledger ---------------------------------------------------------------
+
+SHOPKEEPER = "shopkeeper"
+SHOPKEEPER_PASSWORD = "tea"  # a local demo login; this project runs with DEBUG on
+
+
+def ensure_shopkeeper() -> None:
+    """A superuser for browsing the admin, created once per database."""
+    from django.contrib.auth import get_user_model
+
+    users = get_user_model()
+    if not users.objects.filter(username=SHOPKEEPER).exists():
+        users.objects.create_superuser(SHOPKEEPER, password=SHOPKEEPER_PASSWORD)
+
+
+@dataclass
+class TearOut:
+    event_id: int | None
+    listed: int  # status of the admin's event list
+    add: int  # status of the add page
+    change: int  # status of a POST to the newest event's change page
+    delete: int  # status of a POST to its delete page
+    bulk_delete_offered: bool  # whether the list offers "delete selected"
+    still_there: bool
+
+
+def tear_out_a_page() -> TearOut:
+    """As the shopkeeper, a superuser, try to add, change and delete an event in
+    the admin. Every page is read-only, so each write is refused (403) and the
+    newest event is still there afterwards."""
+    ensure_shopkeeper()
+    # Django logs each refused request with a traceback; here a refusal is the
+    # expected answer, so keep that logger quiet while the shopkeeper tries.
+    quiet = logging.getLogger("django.request")
+    level = quiet.level
+    quiet.setLevel(logging.ERROR)
+    try:
+        return _try_each_write()
+    finally:
+        quiet.setLevel(level)
+
+
+def _try_each_write() -> TearOut:
+    from django.test import Client
+    from django.urls import reverse
+
+    from django_rakaia.models import StreamEvent
+
+    client = Client()
+    client.login(username=SHOPKEEPER, password=SHOPKEEPER_PASSWORD)
+    newest = StreamEvent.objects.order_by("-id").first()
+    listed = client.get(reverse("admin:django_rakaia_streamevent_changelist"))
+    add = client.get(reverse("admin:django_rakaia_streamevent_add"))
+    change = delete = 0
+    if newest is not None:
+        args = [newest.pk]
+        change = client.post(
+            reverse("admin:django_rakaia_streamevent_change", args=args),
+            {"event_type": "edited", "data": "{}"},
+        ).status_code
+        delete = client.post(
+            reverse("admin:django_rakaia_streamevent_delete", args=args),
+            {"post": "yes"},
+        ).status_code
+    return TearOut(
+        event_id=newest.pk if newest else None,
+        listed=listed.status_code,
+        add=add.status_code,
+        change=change,
+        delete=delete,
+        bulk_delete_offered=b"delete_selected" in listed.content,
+        still_there=newest is None
+        or StreamEvent.objects.filter(
+            pk=newest.pk, event_type=newest.event_type
+        ).exists(),
+    )

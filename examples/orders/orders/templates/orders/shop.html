@@ -168,6 +168,21 @@
       </div>
       <div class="verdict" id="vault-verdict">Lock it once as-is, then hire the sneaky one.</div>
     </div>
+
+    <div class="station" id="ledger">
+      <h2>🗂 The ledger</h2>
+      <span class="call">django_rakaia admin</span>
+      <p class="what">The admin shows every event, stream and entry, and offers no way to
+        add, change or delete one, not even to a superuser: what was recorded is the record.</p>
+      <div class="row">
+        <a href="/admin/django_rakaia/streamevent/" target="_blank"><button>📖 Open the ledger in the admin</button></a>
+        <small>log in as <code>{{ shopkeeper }}</code> / <code>{{ shopkeeper_password }}</code></small>
+      </div>
+      <div class="row">
+        <button class="danger" data-act="tear">✂️ Try to tear out a page</button>
+      </div>
+      <div class="verdict" id="ledger-verdict">The shopkeeper is a superuser. Watch what the admin lets them do.</div>
+    </div>
   </div>
 
   <section class="log">
@@ -332,9 +347,21 @@ document.querySelector('[data-act="vault"]').addEventListener("click", async () 
   }
 });
 
+// -- the ledger
+document.querySelector('[data-act="tear"]').addEventListener("click", async () => {
+  const r = await call("tear");
+  if (r.event_id === null) {
+    verdict("ledger-verdict", false, "The ledger is empty.", el("div", "", "Sell something first, then try again."));
+    return;
+  }
+  const refused = r.add === 403 && r.change === 403 && r.delete === 403 && !r.bulk_delete_offered;
+  const d = el("div", "", `As the shopkeeper: the event list answered ${r.listed}; adding an event ${r.add}; editing event #${r.event_id} ${r.change}; deleting it ${r.delete}; "delete selected" ${r.bulk_delete_offered ? "offered" : "not offered"}. Event #${r.event_id} is ${r.still_there ? "still there, unchanged" : "GONE"}.`);
+  verdict("ledger-verdict", refused && r.still_there, refused && r.still_there ? "The page would not tear: every write was refused." : "Something got through!", d);
+});
+
 $("reset").addEventListener("click", async () => {
   await call("reset"); known = new Set();
-  ["till-verdict", "crowd-verdict", "vault-verdict"].forEach((id) => ($(id).className = "verdict"));
+  ["till-verdict", "crowd-verdict", "vault-verdict", "ledger-verdict"].forEach((id) => ($(id).className = "verdict"));
   $("vault").className = "vault"; $("door").textContent = "🔒";
 });
 

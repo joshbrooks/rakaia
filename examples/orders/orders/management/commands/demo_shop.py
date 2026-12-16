@@ -1,4 +1,4 @@
-"""`manage.py demo_shop` — the tea shop's three stations, each claim checked.
+"""`manage.py demo_shop` — the tea shop's four stations, each claim checked.
 
 The page at `/shop/` (`just shop`) clicks through the same functions in
 `orders/shop.py`; this command runs them in order and raises `CommandError` the
@@ -16,7 +16,9 @@ drawing is not checked.
    a rebuild would; a rebuild then agrees.
 3. The vault (`deny_database_access`): with the database locked, the shop's own
    handlers rebuild the log, and a handler that reads the table is caught.
-4. The page: `/shop/` renders, and every button's endpoint answers with the
+4. The ledger (the `django_rakaia` admin): a superuser sees the events, and
+   adding, changing or deleting one is refused, and the event stays.
+5. The page: `/shop/` renders, and every button's endpoint answers with the
    log and the table.
 """
 
@@ -36,13 +38,14 @@ OLD, NEW = "0.0000", "0.1000"
 
 
 class Command(BaseCommand):
-    help = "Run the tea shop's three stations and check every claim."
+    help = "Run the tea shop's four stations and check every claim."
 
     def handle(self, *args: Any, **opts: Any) -> None:  # noqa: ARG002
         call_command("migrate", verbosity=0, interactive=False)
         self._till()
         self._crowd()
         self._vault()
+        self._ledger()
         self._page()
 
     def _ok(self, text: str) -> None:
@@ -121,8 +124,20 @@ class Command(BaseCommand):
             raise CommandError(f"the sneaky handler was not caught: {sneaky}")
         self._ok("a handler that reads the table was caught, SQL and all")
 
+    def _ledger(self) -> None:
+        self.stdout.write("4. The ledger — the django_rakaia admin")
+        shop.place(shop.new_order())
+        tried = shop.tear_out_a_page()
+        if tried.listed != 200:
+            raise CommandError(f"the admin's event list answered {tried.listed}")
+        if (tried.add, tried.change, tried.delete) != (403, 403, 403):
+            raise CommandError(f"the admin allowed a write: {tried}")
+        if tried.bulk_delete_offered or not tried.still_there:
+            raise CommandError(f"an event could be removed: {tried}")
+        self._ok("a superuser sees the log; add, change and delete are refused")
+
     def _page(self) -> None:
-        self.stdout.write("4. The page — /shop/")
+        self.stdout.write("5. The page — /shop/")
         client = Client()
         page = client.get("/shop/")
         if page.status_code != 200 or b"Tea House" not in page.content:
@@ -135,6 +150,7 @@ class Command(BaseCommand):
             ("crowd", {"size": 4, "preview": True}),
             ("crowd", {"size": 4}),
             ("rebuild", {}),
+            ("tear", {}),
             ("vault", {"sneaky": True}),
         ]
         answers: dict[str, Any] = {}

@@ -29,13 +29,14 @@ just shop-demo
 just shop
 ```
 
-`shop-demo` runs the tea shop's three stations against the database store and
+`shop-demo` runs the tea shop's four stations against the database store and
 checks each claim: `append_and_project` leaves the row in the table when it
 returns, keeps nothing when a handler raises, and lands a producer retry once;
 `fold_events` numbers a batch from its place in the log, so it straddles the tax
-change as a rebuild would; and a rebuild under `deny_database_access` catches a
-handler that reads `OrderSummary` directly. `just shop` serves the same stations
-as a page at `/shop/`.
+change as a rebuild would; a rebuild under `deny_database_access` catches a
+handler that reads `OrderSummary` directly; and in the read-only admin a superuser
+can see the events but adding, changing or deleting one is refused. `just shop`
+serves the same stations as a page at `/shop/`.
 
 `hermeticity-demo` exercises the fingerprint's limits: a handler that reads the
 projection table, and one that reads a clock object, both warn at registration and

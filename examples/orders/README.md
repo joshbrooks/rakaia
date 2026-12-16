@@ -181,3 +181,9 @@ same functions in `orders/shop.py`.
   event, so they never notice. Hire the sneaky handler, which looks up
   `OrderSummary` directly, and the lock raises `AmbientDatabaseAccess` naming the
   SQL. The lock is tested before each run: a direct query inside it must raise.
+- **The ledger — the `django_rakaia` admin.** Installing `django_rakaia` registers
+  read-only admin pages for streams, events, entries and outcomes. Open the
+  ledger and log in as `shopkeeper` / `tea` (a superuser the page creates in this
+  local database) to browse the shop's events. "Try to tear out a page" has the
+  shopkeeper try to add an event, edit the newest and delete it: each is refused
+  with a 403, "delete selected" is not offered, and the event stays as it was.

@@ -1,4 +1,4 @@
-"""The tea shop page (`/shop/`, `just shop`): three stations over `orders/shop.py`.
+"""The tea shop page (`/shop/`, `just shop`): four stations over `orders/shop.py`.
 
 `shop_page` serves the page; `shop_state` and `shop_action` are the JSON it
 talks to. Every action calls one function in `orders/shop.py`, the same one
@@ -33,10 +33,16 @@ def _state() -> dict[str, Any]:
 @require_GET
 @ensure_csrf_cookie
 def shop_page(request: HttpRequest) -> HttpResponse:
+    shop.ensure_shopkeeper()
     return render(
         request,
         "orders/shop.html",
-        {"menu": shop.MENU, "tax_change_seq": TAX_CHANGE_SEQ},
+        {
+            "menu": shop.MENU,
+            "tax_change_seq": TAX_CHANGE_SEQ,
+            "shopkeeper": shop.SHOPKEEPER,
+            "shopkeeper_password": shop.SHOPKEEPER_PASSWORD,
+        },
     )
 
 
@@ -71,6 +77,8 @@ def shop_action(request: HttpRequest, action: str) -> JsonResponse:
         result = asdict(served) | {"agrees": served.agrees}
     elif action == "vault":
         result = asdict(shop.locked_rebuild(sneaky=bool(body.get("sneaky"))))
+    elif action == "tear":
+        result = asdict(shop.tear_out_a_page())
     elif action == "reset":
         shop.reset()
         result = {}

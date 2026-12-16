@@ -286,9 +286,9 @@ hermeticity-demo:
     cd {{ORDERS_DIR}} && uv run python manage.py migrate
     cd {{ORDERS_DIR}} && uv run python manage.py demo_hermeticity
 
-# The tea shop's three stations, every claim checked: `append_and_project` (the
-# till), `fold_events` (a bunch of customers all at once) and `deny_database_access` (the vault), plus
-# the page's buttons. `just shop` serves the same stations as a page.
+# The tea shop's four stations, every claim checked: `append_and_project` (the
+# till), `fold_events` (a bunch of customers all at once), `deny_database_access`
+# (the vault) and the read-only admin (the ledger), plus the page's buttons. `just shop` serves the same stations as a page.
 shop-demo:
     cd {{ORDERS_DIR}} && uv run python manage.py migrate
     cd {{ORDERS_DIR}} && uv run python manage.py demo_shop
@@ -296,7 +296,7 @@ shop-demo:
 # The tea shop page: ring up orders, serve a crowd at once, lock the vault.
 shop:
     cd {{ORDERS_DIR}} && uv run python manage.py migrate
-    @echo "Open http://localhost:8004/shop/ (this machine only)"
+    @echo "Open http://localhost:8004/shop/ (this machine only: the page prints an admin login)"
     cd {{ORDERS_DIR}} && uv run python manage.py runserver 127.0.0.1:8004
 
 # Projection cookbook: staged replay + reader + executor + diff verification
