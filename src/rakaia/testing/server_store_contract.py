@@ -675,6 +675,23 @@ class ServerStoreContract:
         assert json.loads(results[0].message.data) == {"id": 2}
         assert json.loads(results[1].message.data) == {"id": 3}
 
+    def test_an_append_result_lists_every_message_it_stored(self, store):
+        """`AppendResult.messages` holds all of an item's messages, oldest first,
+        as `read()` returns them, so a caller can replay exactly what one append
+        wrote; empty when nothing was written."""
+        store.create("s", content_type="application/json")
+        results = store.append_many(
+            "s", [(b'[{"id": 1}, {"id": 2}]', None), (b'{"id": 3}', None)]
+        )
+        messages, _ = store.read("s")
+        assert [m.offset for m in results[0].messages] == [
+            m.offset for m in messages[:2]
+        ]
+        assert [m.offset for m in results[1].messages] == [messages[2].offset]
+        assert results[0].messages[-1] == results[0].message
+        store.close_stream("s")
+        assert store.append("s", b'{"id": 4}').messages == ()
+
     # =========================================================================
     # Close
     # =========================================================================

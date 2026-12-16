@@ -365,3 +365,14 @@ def test_a_store_that_leaves_the_generation_blank_is_still_stamped() -> None:
 
     assert stream is not None
     assert stream.current_offset.startswith(f"{inner.get_generation('/s')}.app1_")
+
+
+def test_an_appends_messages_carry_stamped_offsets_like_a_read() -> None:
+    """Every message an append lists is stamped, not only the last, so a caller
+    can resume from any of them."""
+    store, _inner, _stamp = _stamped()
+    store.create("/s", content_type="application/json")
+    result = store.append("/s", b'[{"n": 1}, {"n": 2}]')
+    read, _ = store.read("/s")
+    assert [m.offset for m in result.messages] == [m.offset for m in read]
+    assert result.message == result.messages[-1]

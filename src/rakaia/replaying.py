@@ -77,6 +77,7 @@ from .registry import (
     get_default_registry,
     get_default_upcaster_registry,
 )
+from .types import StreamMessage
 
 # =============================================================================
 # Errors
@@ -506,44 +507,51 @@ def replay(
     already applied. A staged replay decodes up front and applies nothing. See
     `EventSource`.
     """
-    return replay_numbered_from(
-        store,
+    messages, _ = store.read(stream_path)
+    # A negative bound counts as 0, as it always has, not from the end as a
+    # slice would.
+    low = max(start_seq, 0)
+    high = None if end_seq is None else max(end_seq, 0)
+    return replay_messages(
+        messages[low:high],
         stream_path,
         executor,
+        first_seq=low,
         handler_registry=handler_registry,
         upcaster_registry=upcaster_registry,
-        start_seq=start_seq,
-        end_seq=end_seq,
         event_match=event_match,
         on_drift=on_drift,
         reader=reader,
     )
 
 
-def replay_numbered_from(
-    store: ReadableStore,
+def replay_messages(
+    messages: Iterable[StreamMessage],
     stream_path: str,
     executor: Executor,
     *,
     first_seq: int = 0,
     handler_registry: HandlerRegistry | None = None,
     upcaster_registry: UpcasterRegistry | None = None,
-    start_seq: int = 0,
-    end_seq: int | None = None,
     event_match: str | None = None,
     on_drift: OnDriftPolicy = "warn",
     reader: ProjectionReader | None = None,
 ) -> ReplayResult:
-    """`replay()`, with the stream's first message numbered ``first_seq``.
+    """Run `messages` through the handlers, numbering the first ``first_seq``.
 
-    For a stream that holds only part of another stream's history, such as the
-    scratch stream `django_rakaia.fold_events` builds: handlers are chosen by
-    ``seq``, so the events must carry the position they have in the real stream.
-    ``start_seq`` and ``end_seq`` count in the same numbering.
+    For a caller that already holds the events: the ones an append just stored
+    (`AppendResult.messages`), a page read from a store, or a list built by
+    hand. A handler version is chosen by seq, so ``first_seq`` must be the
+    position the first message has in its stream, or the wrong version runs once
+    the stream is past a version boundary. ``stream_path`` names the stream in a
+    decode error and is the match string unless ``event_match`` is given. Every
+    other argument is as for `replay()`.
+
+    Messages are decoded one at a time as they are dispatched, so in an unstaged
+    replay a malformed one leaves those before it applied; a staged replay
+    decodes them all first (see `EventSource`).
     """
     match_str = event_match if event_match is not None else stream_path
-    messages, _ = store.read(stream_path)
-
     ctx = build_pipeline(
         handler_registry=handler_registry,
         upcaster_registry=upcaster_registry,
@@ -555,10 +563,6 @@ def replay_numbered_from(
     def _decoded() -> Iterator[PipelineEvent]:
         # A lazy `EventSource`: one event decoded and upcasted at a time.
         for seq, msg in enumerate(messages, start=first_seq):
-            if end_seq is not None and seq >= end_seq:
-                break
-            if seq < start_seq:
-                continue
             # Resolved per event so content-routed (match_field) upcasters can
             # key off the event body.
             yield PipelineEvent(

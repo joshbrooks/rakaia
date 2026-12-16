@@ -1735,6 +1735,35 @@ $ uv run pytest tests/test_django_rakaia/test_envelope_value.py -q
 
 ---
 
+## 53. Replay events you already hold
+
+**The problem.** Replay only started from a store, so code that already had the
+events, such as the ones an append just wrote or a page it had read, had to wrap them
+in a throwaway store first.
+
+Hand them over directly, saying where the first one sits in its stream:
+
+```python
+from rakaia import CollectingExecutor, replay_messages
+
+result = store.append("orders", body)
+replay_messages(result.messages, "orders", CollectingExecutor(), first_seq=41)
+```
+
+`first_seq` picks each event's handler version, as a full replay would. An append's
+`messages` lists every message it stored, which is more than one when a JSON stream
+splits an array.
+
+**See it.** No example calls it directly yet; the tests prove it:
+
+```console
+$ uv run pytest tests/test_rakaia/test_replay_messages.py -q
+```
+
+→ Deep dive: [Versioned handlers](versioned-handlers.md)
+
+---
+
 ## Where to go next
 
 - Want the reference for handlers, upcasters and drift? → [Versioned handlers](versioned-handlers.md)

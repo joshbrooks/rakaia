@@ -30,9 +30,9 @@ from rakaia.replaying import (
     OnDriftPolicy,
     ReplayResult,
     replay,
-    replay_numbered_from,
+    replay_messages,
 )
-from rakaia.types import AppendOptions, AppendResult, StreamMessage
+from rakaia.types import AppendOptions, AppendResult
 
 from .django_store import DjangoStreamStore
 from .effect_executor import DjangoExecutor
@@ -108,17 +108,18 @@ def append_and_project(
             f"rows commit together; got {type(chosen).__name__}. "
             'Set RAKAIA_STORE = "durable" or pass store=.'
         )
-    using = chosen._using
+    using = chosen.using
     with transaction.atomic(using=using):
         appended = chosen.append(stream_path, data, options)
-        if appended.message is None:
+        if not appended.messages:
             return appended, ReplayResult()
-        first_seq, messages = chosen._just_appended(stream_path, data)
-        projected = replay_numbered_from(
-            _JustAppended(messages),
+        projected = replay_messages(
+            appended.messages,
             stream_path,
             DjangoExecutor(using=using),
-            first_seq=first_seq,
+            # Counted inside the transaction that appended, so the stream row is
+            # still locked and no other writer can have added to it since.
+            first_seq=chosen._count_before(stream_path, appended.messages[0].offset),
             handler_registry=handler_registry,
             upcaster_registry=upcaster_registry,
             event_match=event_match,
@@ -126,18 +127,3 @@ def append_and_project(
             reader=DjangoProjectionReader(using=using),
         )
     return appended, projected
-
-
-class _JustAppended:
-    """A `ReadableStore` holding only the messages one append stored."""
-
-    def __init__(self, messages: list[StreamMessage]) -> None:
-        self._messages = messages
-
-    def read(
-        self, path: str, offset: str | None = None
-    ) -> tuple[list[StreamMessage], bool]:
-        # Read once, whole, by `replay_numbered_from`; there is one path and
-        # nothing to resume from.
-        del path, offset
-        return list(self._messages), True

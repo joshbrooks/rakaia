@@ -153,6 +153,7 @@ RAKAIA_PUBLIC = {
     "TouchedSubject",
     "merge_replay",
     "replay",
+    "replay_messages",
     # what the apply path raises, and the codes an outcome records for it
     "EXCEPTION_TYPE_KEY",
     "MergeKeyError",

@@ -555,6 +555,10 @@ class AppendResult:
     """The primary key of the `StreamEvent` row the append wrote, from
     `DjangoStreamStore`; None from a store with no event table, and None when
     nothing was written."""
+    messages: tuple[StreamMessage, ...] = ()
+    """Every message this append stored, oldest first; empty when nothing was
+    written. One, unless a JSON stream split a top-level array into one message
+    per element. `message` is the last of them."""
 
 
 @dataclass

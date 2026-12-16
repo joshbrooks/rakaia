@@ -78,7 +78,7 @@ class ListStore:
             self._last_stamp[path] = stamp
         results = []
         for verdict, write in zip(plan.verdicts, writes, strict=True):
-            message = None
+            stored = []
             for payload in write.payloads if write else ():
                 self._offset += 1
                 message = StreamMessage(
@@ -92,8 +92,13 @@ class ListStore:
                     correlation_id=write.correlation_id,
                 )
                 self._messages[path].append(message)
+                stored.append(message)
             results.append(
-                AppendResult(message=message, producer_result=verdict.producer_result)
+                AppendResult(
+                    message=stored[-1] if stored else None,
+                    messages=tuple(stored),
+                    producer_result=verdict.producer_result,
+                )
             )
         return results
 
@@ -225,8 +230,9 @@ and the closest thing to a worked example of one.
 saved state of each producer id in the batch as `producer_states`. Afterwards store
 `plan.last_seq`; if `plan.close` is set, mark the stream closed with `plan.closed_by`;
 and save the `proposed_state` of each `ProducerAccepted` in `plan.producer_commits`.
-For each item, return an `AppendResult` whose `producer_result` is the verdict's and
-whose `stream_closed` is `write.close` when the item was written and
+For each item, return an `AppendResult` whose `messages` are the ones the item became,
+oldest first, with `message` the last of them; whose `producer_result` is the verdict's;
+and whose `stream_closed` is `write.close` when the item was written and
 `verdict.stream_closed` when it was not. The `ServerStoreContract` suite checks all
 of it.
 
@@ -478,23 +484,24 @@ class ServerListStore:
             self._touch(stream)
         return [
             AppendResult(
-                message=message,
+                message=stored[-1] if stored else None,
+                messages=stored,
                 stream_closed=write.close if write else verdict.stream_closed,
                 producer_result=verdict.producer_result,
             )
-            for verdict, write, message in zip(
+            for verdict, write, stored in zip(
                 plan.verdicts, plan.writes, messages, strict=True
             )
         ]
 
     def _save(self, path, plan):
-        """Store each write the plan made; one result (message or None) per item."""
+        """Store each write the plan made; per item, the messages it became."""
         writes, stamp = plan.stamped(self._last_stamp.get(path), time.time())
         if stamp is not None:
             self._last_stamp[path] = stamp
         results = []
         for write in writes:
-            message = None
+            stored = []
             for payload in write.payloads if write else ():
                 self._offset += 1
                 message = StreamMessage(
@@ -508,11 +515,12 @@ class ServerListStore:
                     correlation_id=write.correlation_id,
                 )
                 self._messages[path].append(message)
-            if message is not None:
+                stored.append(message)
+            if stored:
                 self._streams[path] = replace(
-                    self._streams[path], current_offset=message.offset
+                    self._streams[path], current_offset=stored[-1].offset
                 )
-            results.append(message)
+            results.append(tuple(stored))
         return results
 
     def _producer_state(self, path, producer_id):
