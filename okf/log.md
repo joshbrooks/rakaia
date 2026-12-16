@@ -2,6 +2,10 @@
 
 ## 2026-12-17
 
+* **Update**: [Protocol & streams](concepts/protocol-and-streams.md) — `ReportsSeq`,
+  `seq_of(path, offset)` on all three stores (ADR 0010 item 4).
+* **Update**: [orders](examples/orders.md) — the tea shop counts its log with `seq_of`, and the
+  live page replays what each append stored with `replay_messages`.
 * **Update**: [Versioned handlers & replay](concepts/versioned-handlers-and-replay.md) —
   `replay_messages`, replay over messages a caller already holds, and
   `AppendResult.messages`, every message an append stored (ADR 0010 item 5).

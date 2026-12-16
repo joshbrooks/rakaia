@@ -119,7 +119,8 @@ def append_and_project(
             DjangoExecutor(using=using),
             # Counted inside the transaction that appended, so the stream row is
             # still locked and no other writer can have added to it since.
-            first_seq=chosen._count_before(stream_path, appended.messages[0].offset),
+            first_seq=chosen.seq_of(stream_path, appended.messages[-1].offset)
+            - len(appended.messages),
             handler_registry=handler_registry,
             upcaster_registry=upcaster_registry,
             event_match=event_match,

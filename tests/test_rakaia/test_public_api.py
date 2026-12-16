@@ -37,6 +37,7 @@ RAKAIA_PUBLIC = {
     "StreamServerStore",
     "TaggedReads",
     "ReportsGeneration",
+    "ReportsSeq",
     "AdoptsGeneration",
     "ListsStreams",
     "WritableStore",

@@ -1764,6 +1764,32 @@ $ uv run pytest tests/test_rakaia/test_replay_messages.py -q
 
 ---
 
+## 54. Ask the log where an event falls
+
+**The problem.** Handlers are chosen by an event's position in its stream, but the
+log hands out opaque offsets, so learning how many events a stream holds meant
+reading all of them yourself.
+
+Ask the store instead:
+
+```python
+length = store.seq_of(path, store.get_current_offset(path))  # events in the stream
+position = store.seq_of(path, offset)  # the seq of the next event after offset
+```
+
+All three stores answer it (the `ReportsSeq` contract); the Django store with one
+count, without loading any events.
+
+**See it.** The tea shop counts its log this way:
+
+```console
+$ just shop-demo
+```
+
+→ Deep dive: [Write your own store](write-your-own-store.md)
+
+---
+
 ## Where to go next
 
 - Want the reference for handlers, upcasters and drift? → [Versioned handlers](versioned-handlers.md)

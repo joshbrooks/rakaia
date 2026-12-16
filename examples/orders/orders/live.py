@@ -8,7 +8,8 @@ pipeline in real time:
 
 Every ~0.5–1.5 s it invents a random order (and, now and then, a loyalty-bonus
 event), appends it to the in-memory stream, then **incrementally replays** only
-the new events (`replay(start_seq=…)`) through the *same* versioned handlers the
+the new events (`replay_messages`, fed what each append stored, numbered from
+where they sit in the stream) through the *same* versioned handlers the
 static demo uses. Form submissions from the browser are funnelled through the
 same thread via a queue.
 
@@ -23,6 +24,7 @@ it enqueues the order for the producer to append on its next tick.
 
 from __future__ import annotations
 
+import json
 import random
 import threading
 import time
@@ -31,7 +33,7 @@ from queue import Empty, Queue
 from typing import Any
 
 from django_rakaia import DjangoExecutor, get_store
-from rakaia import replay, seed_stream
+from rakaia import StreamMessage, replay_messages, seed_stream
 
 STREAM = "orders"
 
@@ -61,7 +63,7 @@ class LiveProducer:
         self._thread: threading.Thread | None = None
         self._started = False
         # Absolute event index already replayed into OrderSummary, so each tick
-        # replays only the tail (replay(start_seq=self._replayed)).
+        # replays only the tail it just appended.
         self._replayed = 0
         self._seq = 0  # total events appended so far
         self._order_counter = 2000  # live order ids start at ORD-2001
@@ -121,8 +123,10 @@ class LiveProducer:
     def _append_and_replay(self, batch: list[dict[str, Any]]) -> None:
         store = get_store()
         start = self._seq
+        store.create(STREAM)
+        appended: list[StreamMessage] = []
         for event in batch:
-            seed_stream(STREAM, [event], store=store)
+            appended.extend(store.append(STREAM, json.dumps(event).encode()).messages)
             self._seq += 1
             # Track placed PAID orders (invented *or* browser-submitted) so a
             # later bonus can target a real row; do this before _note_event so
@@ -130,14 +134,10 @@ class LiveProducer:
             if event.get("kind") != "loyalty_bonus" and event.get("status") == "PAID":
                 self._placed_paid.append(event["order_id"])
             self._note_event(event)
-        # Incremental: replay only the events appended since last time. The
-        # effects (update_or_create / update) are idempotent, so this converges.
-        replay(
-            store=store,
-            stream_path=STREAM,
-            executor=DjangoExecutor(),
-            start_seq=start,
-        )
+        # Incremental: replay only what these appends stored, without reading
+        # the stream back. The effects (update_or_create / update) are
+        # idempotent, so this converges.
+        replay_messages(appended, STREAM, DjangoExecutor(), first_seq=start)
         self._replayed = self._seq
 
     # -- event invention ---------------------------------------------------

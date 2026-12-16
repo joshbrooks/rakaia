@@ -32,8 +32,8 @@ just shop
 `shop-demo` runs the tea shop's four stations against the database store and
 checks each claim: `append_and_project` leaves the row in the table when it
 returns, keeps nothing when a handler raises, and lands a producer retry once;
-`fold_events` numbers a batch from its place in the log, so it straddles the tax
-change as a rebuild would; a rebuild under `deny_database_access` catches a
+`fold_events` numbers a batch from its place in the log, counted with `seq_of`, so
+it straddles the tax change as a rebuild would; a rebuild under `deny_database_access` catches a
 handler that reads `OrderSummary` directly; and in the read-only admin a superuser
 can see the events but adding, changing or deleting one is refused. `just shop`
 serves the same stations as a page at `/shop/`.

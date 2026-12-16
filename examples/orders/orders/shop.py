@@ -69,6 +69,11 @@ def store() -> DjangoStreamStore:
     return DjangoStreamStore()
 
 
+def log_length(s: DjangoStreamStore) -> int:
+    """How many events the log holds, counted by the store without loading them."""
+    return s.seq_of(STREAM, s.get_current_offset(STREAM))
+
+
 def reset() -> None:
     """Empty the shop: a fresh stream and no rows."""
     s = store()
@@ -142,7 +147,7 @@ class Placed:
 def place(order: dict[str, Any], options: AppendOptions | None = None) -> Placed:
     """Save one order with `append_and_project`."""
     s = store()
-    before = len(s.read(STREAM)[0])
+    before = log_length(s)
     started = time.perf_counter()
     try:
         appended, projected = append_and_project(
@@ -157,10 +162,10 @@ def place(order: dict[str, Any], options: AppendOptions | None = None) -> Placed
             kept=False,
             refused=f"{type(exc).__name__}: {exc}"[:160],
             events_before=before,
-            events_after=len(s.read(STREAM)[0]),
+            events_after=log_length(s),
         )
     millis = (time.perf_counter() - started) * 1000
-    after = len(s.read(STREAM)[0])
+    after = log_length(s)
     if appended.message is None:
         return Placed(
             order_id=order["order_id"],
@@ -259,7 +264,7 @@ def serve_crowd(orders: list[dict[str, Any]], *, preview: bool) -> Imported:
     s = store()
     registry = get_default_registry()
     if preview:
-        start_seq = len(s.read(STREAM)[0])  # nothing is written, so no race
+        start_seq = log_length(s)  # nothing is written, so no race
         collected = CollectingExecutor()
         fold_events(
             orders,
@@ -287,7 +292,7 @@ def serve_crowd(orders: list[dict[str, Any]], *, preview: bool) -> Imported:
         # batch would then be taxed by positions it does not hold.
         for order in orders:
             s.append(STREAM, json.dumps(order).encode(), AppendOptions(label=LABEL))
-        start_seq = len(s.read(STREAM)[0]) - len(orders)
+        start_seq = log_length(s) - len(orders)
         fold_events(orders, registry, scratch_path=STREAM, start_seq=start_seq)
     rows = table()
     return Imported(

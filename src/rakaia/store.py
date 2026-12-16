@@ -442,6 +442,14 @@ class StreamStore:
 
         return messages[idx:]
 
+    def seq_of(self, path: str, offset: str | None) -> int:
+        """How many messages are at or before `offset`; see `ReportsSeq`."""
+        stream = self._get_if_not_expired(path)
+        if stream is None:
+            raise StreamNotFound(f"Stream not found: {path}")
+        held = len(self._messages.get(path, []))
+        return held - len(self._messages_after(stream, offset))
+
     def get_current_offset(self, path: str) -> str | None:
         """Get the current offset for a stream."""
         stream = self._get_if_not_expired(path)

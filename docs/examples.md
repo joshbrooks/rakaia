@@ -228,8 +228,8 @@ No example exercises these yet — a good place to contribute a demo:
   `AdoptsGeneration`, `ListsStreams`, `KeepsGeneration`): no example writes a store of
   its own; `tests/test_django_rakaia/test_store_abilities.py` proves them.
 - `replay_stream` (the Django convenience wrapper).
-- `replay_messages` — replaying messages a caller already holds. `append_and_project`
-  and `fold_events` use it inside the tea shop, but no example calls it itself;
+- `replay_messages` — replaying messages a caller already holds. The `orders` live page
+  (`just orders-live`) calls it, but it needs a running server and no CI demo does;
   `tests/test_rakaia/test_replay_messages.py` proves it.
 - `DjangoExecutor(skip_unchanged=True)`.
 - `RecordingExecutor` — applying for real while keeping the effects. The demos
