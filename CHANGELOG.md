@@ -9,6 +9,16 @@ runnable demo for each.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The admin sidebar says "Stream entries", not "Stream entrys".** Migration
+  `0015_stream_entry_plural` records the new label; it changes no table, so
+  `manage.py migrate` runs it as a no-op.
+- **`create_app`'s usage note no longer says FastAPI's `mount` strips the prefix.**
+  Starlette leaves the full path in `scope["path"]` and sets only `root_path`, so a
+  stream mounted under `/streams` would be stored with that prefix in its id. The note
+  now says to strip it yourself, as under Django.
+
 ## [0.16.0] - 2026-12-16
 
 ### Added

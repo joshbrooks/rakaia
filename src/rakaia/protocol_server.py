@@ -531,10 +531,12 @@ def create_app(
     Usage:
         app = create_app()
         # Run with: uvicorn rakaia:app --port 4437
-        # Mount in FastAPI: fastapi_app.mount("/streams", app)  (strips the prefix)
-        # Mount in Django: dispatch on scope["path"] in asgi.py and strip the
-        # prefix yourself — URLRouter/path() does not strip it, so the stream
-        # id would keep the mount prefix. See django_rakaia.integration.get_asgi_app.
+        # Mounted under a prefix, the stream id is read from scope["path"], and
+        # neither FastAPI/Starlette's mount("/streams", app) nor Django's
+        # URLRouter/path() strips the prefix from it (Starlette sets root_path
+        # and leaves path whole), so the id would keep "/streams". Dispatch on
+        # the path and strip the prefix yourself before calling the app; see
+        # django_rakaia.integration.get_asgi_app and examples/walkie_talkie.
     """
     actual_store = store or StreamStore()
     opts = options or ServerOptions()
