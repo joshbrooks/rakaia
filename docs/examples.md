@@ -94,6 +94,7 @@ One command each: seed a stream, replay it, assert the projection.
 | [`consumer_rebuild`](https://github.com/joshbrooks/rakaia/tree/main/examples/consumer_rebuild) | A consumer whose stream was deleted and recreated (`Consumed.needs_rebuild`), a `transient` apply error that is retried, and a pass that dies halfway and converges on re-run | `just consumer-rebuild-demo` |
 | `polyglot` (migrate) | `migrate_stream` keeping offsets so a consumer resumes, and renumbering so it stops as `replaced` (`adopt_generation`) | `just migrate-consumer-demo` |
 | `orders` (hermeticity) | The impure-handler warning and `RAKAIA_STRICT_HANDLER_FINGERPRINTS`, plus drift through a `functools.partial` that a closure misses | `just hermeticity-demo` |
+| `orders` (tea shop) | `append_and_project` (the row exists when the save returns, a failed handler keeps nothing, a retry lands once), `fold_events` (a batch numbered from its place in the log), `deny_database_access` (a handler that reads the table is caught), the read-only admin (a superuser cannot add, change or delete an event); also a page, `just shop` | `just shop-demo` |
 | [`two_workers`](https://github.com/joshbrooks/rakaia/tree/main/examples/two_workers) | Two worker processes under one consumer name: the cursor row lock (the second waits rather than applying the same events), a forward-only commit refusing a rewind, and a resume that reads the delta rather than the log | `just two-workers-demo`, `just two-workers-demo-pg` |
 
 ### Standalone (no Django)
@@ -158,6 +159,10 @@ example exercises it yet (see [known gaps](#known-gaps)).
 | The effect types: `Upsert`, `Update`, `Delete`+`Exclude`, `ExternalEffect` | `orders`, `partisipa_repeaters`, `multi_owner`, `partisipa_pipeline` |
 | `Retire` — soft delete whose stamp is the triggering event's timestamp, never the replay clock | `partisipa_close`, `multi_owner` |
 | `CollectingExecutor` (dry-run) | `orders`, `projection_cookbook` |
+| `append_and_project` (write an event and fill its tables in one transaction) | `orders` (tea shop) |
+| `fold_events` (run a batch through the handlers now, numbered from its place in the log) | `orders` (tea shop) |
+| `deny_database_access` (a rebuild that must not read the live database) | `orders` (tea shop), `partisipa_pipeline` (through `rebuild_and_verify`) |
+| The read-only admin, for events | `orders` (tea shop) |
 | `DjangoExecutor` | every Django demo |
 | `SqliteExecutor` / `SqliteProjectionReader` (a real database, no Django) | `sqlite_replay` |
 | `Ref` / `RefResolver` (bind FK to a sibling's generated key) | `multi_owner` |
@@ -195,6 +200,9 @@ example exercises it yet (see [known gaps](#known-gaps)).
 
 No example exercises these yet — a good place to contribute a demo:
 
+- `register_stream_event_admin`, for a project that subclasses `StreamEvent`: no
+  example subclasses it. The read-only admin for the shipped models is in the
+  `orders` tea shop.
 - `check_order` and `PipelineStep` (checking a pipeline's step order). The
   `partisipa_pipeline` example has a step list, but its steps do not declare what
   they read and write yet; `tests/test_rakaia/test_order_check.py` proves it.
