@@ -1,5 +1,13 @@
 # Directory Update Log
 
+## 2026-12-16
+
+* **Note**: released as 0.16.0. An event's envelope is one value, `Envelope` (#434), and a
+  `PlannedWrite` is built with one, so building it with the old keywords raises; every framework
+  reader decodes through `decode_event` and raises `UndecodableEventError` (#433); a store's
+  optional abilities are contracts checked with `isinstance` (#432); and the long-poll wait is
+  read from `RAKAIA_LONG_POLL_TIMEOUT` (#430). No `django_rakaia` migration.
+
 ## 2026-12-15
 
 * **Update**: [Django integration](concepts/django-integration.md) — `RAKAIA_LONG_POLL_TIMEOUT`, how

@@ -9,6 +9,8 @@ runnable demo for each.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-16
+
 ### Added
 
 - **`RAKAIA_LONG_POLL_TIMEOUT` sets how long a caught-up long-poll waits.** Under Django
