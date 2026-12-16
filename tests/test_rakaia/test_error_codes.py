@@ -238,10 +238,10 @@ class TestTheRealRaisingSitesRaiseTheNewTypes:
             require_reader(ctx)
 
     def test_an_undecodable_event_raises_undecodable_event(self) -> None:
-        from rakaia.replaying import _decode_event
+        from rakaia.decoding import decode_event
 
         with pytest.raises(UndecodableEventError):
-            _decode_event(b"not json at all", "s", 0)
+            decode_event(b"not json at all", stream_path="s", seq=0)
 
     def test_a_missing_merge_key_raises_merge_key(self) -> None:
         from rakaia.registry import HandlerRegistry, UpcasterRegistry

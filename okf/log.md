@@ -5,6 +5,9 @@
 * **Update**: [Django integration](concepts/django-integration.md) — `RAKAIA_LONG_POLL_TIMEOUT`, how
   long a caught-up long-poll waits, read from settings like the other protocol-app limits, and from
   the environment ahead of the older `LONG_POLL_TIMEOUT`.
+* **Update**: [Versioned handlers & replay](concepts/versioned-handlers-and-replay.md) — `decode_event` in `rakaia.decoding`, the
+  framework's one place stored bytes become an event; `UndecodableEventError` moved there
+  and is still exported from `rakaia` and `rakaia.replaying` (ADR 0010).
 * **Update**: [Protocol & streams](concepts/protocol-and-streams.md) — `ReportsGeneration`,
   `AdoptsGeneration`, `ListsStreams` and `KeepsGeneration`, the optional store abilities as
   contracts (ADR 0010).

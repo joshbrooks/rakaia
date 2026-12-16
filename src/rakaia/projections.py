@@ -26,10 +26,10 @@ reconcile pass scoped to spare exactly the rows still present:
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Literal
 
+from .decoding import decode_event
 from .effects import (
     Delete,
     Effect,
@@ -453,7 +453,7 @@ def project_latest(
     """
     latest: dict[Any, tuple[StreamMessage, dict[str, Any]]] = {}
     for msg in messages:
-        event = json.loads(msg.data)
+        event = decode_event(msg.data, offset=msg.offset)
         latest[subject_of(event)] = (msg, event)
 
     tombstones = set(tombstone_labels)

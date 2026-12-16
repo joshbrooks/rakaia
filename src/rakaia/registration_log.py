@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 from typing import Any, Protocol, runtime_checkable
 
+from .decoding import UndecodableEventError, decode_event
 from .protocols import WritableStore
 
 
@@ -112,8 +113,8 @@ class RegistrationLog:
         messages, _ = self._store.read(self._stream_path)
         for msg in messages:
             try:
-                payload = json.loads(msg.data)
-            except (ValueError, UnicodeDecodeError):
+                payload = decode_event(msg.data, stream_path=self._stream_path)
+            except UndecodableEventError:
                 # A message this log did not write, or wrote in a format it no
                 # longer understands. Skipping beats refusing to start.
                 continue

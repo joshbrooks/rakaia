@@ -78,6 +78,7 @@ if TYPE_CHECKING:
     )
     from .context import get_provenance, provenance
     from .declared_tables import UndeclaredTableWarning
+    from .decoding import UndecodableEventError
     from .drift import DriftLedger, OnDriftPolicy
     from .effects import (
         AnyEffect,
@@ -168,7 +169,6 @@ if TYPE_CHECKING:
         MissingReaderError,
         ReplayResult,
         TouchedSubject,
-        UndecodableEventError,
         merge_replay,
         replay,
     )
@@ -366,7 +366,7 @@ _EXPORTS: dict[str, str] = {
     "ENVELOPE_TS": "rakaia.replaying",
     "ReplayResult": "rakaia.replaying",
     "MissingReaderError": "rakaia.replaying",
-    "UndecodableEventError": "rakaia.replaying",
+    "UndecodableEventError": "rakaia.decoding",
     "MergeKeyError": "rakaia.replaying",
     "TouchedSubject": "rakaia.replaying",
     "DriftLedger": "rakaia.drift",

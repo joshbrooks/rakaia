@@ -1,7 +1,7 @@
 # ADR 0010 — What crosses between the log and the framework
 
 - **Status:** Accepted (Josh, 2026-12-15): item 2 option A, item 4 option A, item 7
-  not now. Items 1 and 6 are built.
+  not now. Items 1, 3 and 6 are built.
 - **Date:** 2026-12-15
 - **Deciders:** rakaia maintainers
 - **Related:** [ADR 0002](./0002-framework-vs-protocol-server-boundary.md) (where the
@@ -133,12 +133,18 @@ so neither is the envelope alone.
 
 **Item 3, decoding by hand.** `json.loads(msg.data)` in `replaying._decode_event`,
 `projections.project_latest`, `history.history_effects` and `registration_log`.
-Only `replaying` raises `UndecodableEventError` with the stream and seq; the two
-projection builders raise a bare `json.JSONDecodeError`. (`append.append_if_changed`
+Only `replaying` raised `UndecodableEventError` with the stream and seq; the two
+projection builders raised a bare `json.JSONDecodeError`. (`append.append_if_changed`
 also calls `json.loads`, but on the bytes it is about to write, not a stored event; and
 the protocol server's `read_body` decodes stored messages to reshape a JSON read, which
-is the server's side of the line, not the framework's.)
-`PipelineEvent = tuple[int, str, dict]`.
+is the server's side of the line, not the framework's.) `PipelineEvent = tuple[int,
+str, dict]`. `merge_replay` also called each event's count in its stream `offset`, in a
+local name and two error messages; it is a seq.
+
+Built as `rakaia.decoding.decode_event`, which takes whatever the caller knows (stream,
+seq, offset) and puts it in the error, and `PipelineEvent` as a `NamedTuple` of `seq`,
+`event_match` and `event`. `event_match` rather than "subject", because it is the value
+`replay(event_match=...)` takes and the glossary's subject is the aggregate id.
 
 **Items 4 and 5, `append_and_project`** (`django_rakaia/replay.py`, #425). It calls
 `chosen._using` and `chosen._just_appended(...)`; the latter runs
@@ -211,7 +217,7 @@ Each step is one pull request under about 400 lines, stacked in this order:
 
 1. Item 1, with this ADR. Built.
 2. Abilities as contracts (item 6). Built.
-3. One decode function and a named pipeline event (item 3).
+3. One decode function and a named pipeline event (item 3). Built.
 4. Replay over messages; `append_and_project` stops reaching into the store (item 5).
 5. The envelope value (item 2), then `seq_of` (item 4). Item 7 waits for the Tasks
    proposal.
