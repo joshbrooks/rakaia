@@ -146,3 +146,38 @@ the wrapped function reads. The partial's fingerprint tracks the edit and the
 closure's does not, because a partial is unwrapped while a closure only hashes
 its own wrapper. Use `functools.partial` when a stage-0 handler needs a
 dependency.
+
+## The tea shop — save, import and rebuild
+
+```sh
+just shop        # the page: http://localhost:8004/shop/ (this machine only)
+just shop-demo   # the same stations, every claim checked (CI runs this)
+```
+
+The shop shares the `orders` stream and the `OrderSummary` table with
+`just orders-demo` and `just orders-live`, and "Open a fresh shop" empties both.
+Run one at a time, and open a fresh shop after running another.
+
+`demo_orders` seeds the stream and replays it afterwards. The tea shop shows
+three calls a real save path makes instead, all against the database store
+(`DjangoStreamStore`; this project's default store is in-memory, which cannot
+share a transaction with the tables). The page and `manage.py demo_shop` call the
+same functions in `orders/shop.py`.
+
+- **The till — `append_and_project`.** Ringing up an order appends it and runs
+  its handlers in one transaction, so the row is in the table when the call
+  returns. Orders before the tax change still get 0% and later ones 10%, because
+  the handler version follows the order's place in the log. A mangled order (a
+  price of `"twelve"`) makes the totals handler raise and leaves neither event
+  nor row. The same save sent twice by one till (same producer id and seq)
+  lands once. "Burn the table" replays the log and gets the same rows.
+- **A bunch of customers all at once — `fold_events`.** A group's orders run
+  through the same handlers a rebuild uses, numbered from where they land in the
+  log, so a group served in a fresh shop straddles the tax change exactly as a
+  rebuild would. "Preview the rush" folds into a `CollectingExecutor` and writes
+  nothing.
+- **The vault — `deny_database_access`.** The log is read first, then rebuilt as
+  a dry run with the `default` database locked. The shop's handlers only use the
+  event, so they never notice. Hire the sneaky handler, which looks up
+  `OrderSummary` directly, and the lock raises `AmbientDatabaseAccess` naming the
+  SQL. The lock is tested before each run: a direct query inside it must raise.

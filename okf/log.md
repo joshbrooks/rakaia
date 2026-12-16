@@ -2,6 +2,9 @@
 
 ## 2026-12-16
 
+* **Update**: [orders](examples/orders.md) — the tea shop (`just shop-demo`, page at
+  `just shop`): the first examples to call `append_and_project`, `fold_events` and
+  `deny_database_access`.
 * **Note**: released as 0.16.0. An event's envelope is one value, `Envelope` (#434), and a
   `PlannedWrite` is built with one, so building it with the old keywords raises; every framework
   reader decodes through `decode_event` and raises `UndecodableEventError` (#433); a store's

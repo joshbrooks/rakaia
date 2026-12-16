@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Rakaia Tea House</title>
+<style>
+  :root {
+    --ink: #2b2118; --muted: #7a6a58; --paper: #fbf6ee; --card: #fffdf8;
+    --line: #eadfce; --leaf: #3f7d4e; --leaf-soft: #e3f1e6; --brew: #b5651d;
+    --brew-soft: #fbe9d7; --alarm: #c0392b; --alarm-soft: #fde2df; --gold: #d4a017;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+         color: var(--ink); background: var(--paper); }
+  .wrap { max-width: 78em; margin: 0 auto; padding: 1.6em 1.4em 3em; }
+  header { display: flex; align-items: baseline; gap: 1em; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 1.9em; letter-spacing: -0.02em; }
+  h1 .steam { display: inline-block; animation: steam 2.4s ease-in-out infinite; }
+  @keyframes steam { 0%,100% { transform: translateY(0); opacity: .9 }
+                     50% { transform: translateY(-3px); opacity: .5 } }
+  .sub { color: var(--muted); margin: .2em 0 1.4em; max-width: 60em; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line);
+           background: var(--card); border-radius: 10px; padding: .5em .8em;
+           transition: transform .08s, box-shadow .15s; }
+  button:hover { box-shadow: 0 2px 8px rgba(80,50,20,.12); }
+  button:active { transform: scale(.96); }
+  button.go { background: var(--leaf); color: #fff; border-color: var(--leaf); font-weight: 600; }
+  button.warn { background: var(--brew-soft); border-color: #efc9a3; }
+  button.danger { background: var(--alarm-soft); border-color: #f3b4ac; }
+  button.ghost { background: transparent; color: var(--muted); }
+  .stations { display: grid; grid-template-columns: repeat(auto-fit, minmax(22em, 1fr)); gap: 1.1em; }
+  .station { background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+             padding: 1.1em 1.2em 1.2em; position: relative; overflow: hidden; }
+  .station h2 { margin: 0 0 .15em; font-size: 1.15em; }
+  .station .call { font: 12px ui-monospace, monospace; color: var(--brew);
+                   background: var(--brew-soft); padding: .1em .45em; border-radius: 6px; }
+  .station p.what { color: var(--muted); font-size: .9em; margin: .5em 0 .9em; }
+  .menu { display: flex; flex-wrap: wrap; gap: .4em; margin-bottom: .6em; }
+  .menu button { padding: .35em .6em; font-size: .88em; }
+  .menu button .n { display: inline-block; min-width: 1.2em; margin-left: .3em; font-weight: 700;
+                    color: var(--leaf); }
+  .row { display: flex; flex-wrap: wrap; gap: .45em; margin-top: .5em; align-items: center; }
+  .verdict { margin-top: .9em; padding: .7em .8em; border-radius: 10px; font-size: .9em;
+             background: #f6f0e6; min-height: 2.8em; }
+  .verdict.ok { background: var(--leaf-soft); }
+  .verdict.no { background: var(--alarm-soft); }
+  .verdict b { display: block; }
+  .verdict code { font-size: .85em; word-break: break-word; }
+  .receipt { font: 12px ui-monospace, monospace; background: #fff; border: 1px dashed #d9c8b0;
+             padding: .5em .7em; margin-top: .5em; animation: print .45s ease-out; }
+  @keyframes print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+  .crowd-box { font-size: 2.4em; display: inline-block; }
+  .road { height: 2.9em; border-bottom: 2px dashed var(--line); margin-bottom: .3em; overflow: hidden; }
+  .crowd-box.open { animation: idle .3s ease-in-out 3; }
+  @keyframes idle { 50% { transform: translateY(-3px); } }
+  .crowd-box.arrive { animation: arrive .6s ease-out; }
+  @keyframes arrive { from { transform: translateX(-2em); opacity: 0; } }
+  .crowd-box.gone { transform: translateX(14em); opacity: 0; transition: transform .7s ease-in, opacity .7s ease-in; }
+  .slider { display: flex; align-items: center; gap: .6em; font-size: .9em; }
+  .vault { display: flex; align-items: center; gap: 1em; }
+  .door { width: 4.2em; height: 4.2em; border-radius: 50%; border: 6px solid #8d8d8d;
+          background: radial-gradient(circle, #d8d8d8 30%, #9c9c9c 31%, #bdbdbd 60%);
+          display: grid; place-items: center; font-size: 1.4em; transition: transform .7s; }
+  .door.spin { transform: rotate(360deg); }
+  .vault.alarm .door { border-color: var(--alarm); animation: shake .12s 6; }
+  .vault.sealed .door { border-color: var(--leaf); }
+  @keyframes shake { 0%,100% { transform: translateX(0) } 25% { transform: translateX(-4px) }
+                     75% { transform: translateX(4px) } }
+  .toggle { display: flex; align-items: center; gap: .5em; font-size: .9em; cursor: pointer; }
+  .toggle input { width: 1.1em; height: 1.1em; }
+  .spy { transition: transform .3s; display: inline-block; }
+  .toggle input:checked + .spy { transform: scale(1.4) rotate(-10deg); }
+  section.log { margin-top: 1.6em; }
+  section.log h2, section.table h2 { font-size: .8em; text-transform: uppercase; letter-spacing: .07em;
+                  color: var(--muted); margin: 0 0 .5em; display: flex; gap: 1em; align-items: baseline; }
+  .belt { display: flex; gap: .35em; overflow-x: auto; padding: .7em .6em; background: #efe6d8;
+          border-radius: 12px; min-height: 4.4em; align-items: center;
+          background-image: repeating-linear-gradient(90deg, transparent 0 22px, rgba(0,0,0,.04) 22px 24px); }
+  .chip { flex: 0 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 10px;
+          padding: .25em .55em; font: 12px ui-monospace, monospace; text-align: center;
+          animation: drop .35s ease-out; }
+  .chip .s { display: block; color: var(--muted); font-size: 10px; }
+  .chip.old { border-bottom: 3px solid #a3a3a3; }
+  .chip.new { border-bottom: 3px solid var(--gold); }
+  .chip.crowd { background: #f3ecff; }
+  @keyframes drop { from { transform: translateY(-14px) scale(.8); opacity: 0 } }
+  .barrier { flex: 0 0 auto; align-self: stretch; border-left: 3px dashed var(--alarm);
+             padding-left: .4em; color: var(--alarm); font-size: 10px; writing-mode: vertical-rl;
+             transform: rotate(180deg); text-transform: uppercase; letter-spacing: .08em; }
+  .empty { color: var(--muted); font-size: .9em; padding: 0 .4em; }
+  section.table { margin-top: 1.2em; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px;
+          overflow: hidden; border: 1px solid var(--line); font-size: .9em; }
+  th, td { padding: .45em .7em; text-align: right; border-bottom: 1px solid #f2e9dc; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  thead th { color: var(--muted); font-weight: 600; }
+  tr.flash td { animation: flash 1.4s ease-out; }
+  @keyframes flash { from { background: #fff3b0 } to { background: transparent } }
+  .pill { font-size: 11px; padding: .05em .5em; border-radius: 999px; font-weight: 600; }
+  .pill.old { background: #eee; color: #555; }
+  .pill.new { background: #fff1c2; color: #8a6400; }
+  footer { margin-top: 2em; color: var(--muted); font-size: .85em; }
+  footer code { background: #efe6d8; padding: .05em .35em; border-radius: 5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="steam">🍵</span> The Rakaia Tea House</h1>
+    <button class="ghost" id="reset">↺ Open a fresh shop</button>
+  </header>
+  <p class="sub">Every sale is an event on the log below, and the table underneath is built
+    from the log by the shop's handlers. The tax rule changed at order
+    <b>#{{ tax_change_seq }}</b>: orders before it pay 0%, later ones 10%, and a handler
+    is picked by an order's place in the log, never by today's date.</p>
+
+  <div class="stations">
+    <div class="station" id="till">
+      <h2>🧾 The till</h2>
+      <span class="call">append_and_project</span>
+      <p class="what">Ring up an order and its row is in the table before the receipt prints:
+        the event and its row commit together, or neither does.</p>
+      <div class="menu" id="menu">
+        {% for sku, price in menu.items %}
+          <button data-sku="{{ sku }}">{{ sku }} <small>${{ price }}</small><span class="n"></span></button>
+        {% endfor %}
+      </div>
+      <div class="row">
+        <button class="go" data-act="place">Ring it up</button>
+        <button class="warn" data-act="twice" title="The same save, sent twice by one till">👆👆 Customer double-taps</button>
+        <button class="danger" data-act="bad" title="A price of 'twelve'">🥴 Ring up a mangled order</button>
+        <button data-act="rebuild" title="Delete every row and replay the log">🔥 Burn the table, rebuild from the log</button>
+      </div>
+      <div class="verdict" id="till-verdict">Pick something off the menu and ring it up.</div>
+    </div>
+
+    <div class="station" id="crowd">
+      <h2>👥 A bunch of customers all at once</h2>
+      <span class="call">fold_events</span>
+      <p class="what">A coach pulls up and everyone orders at once. Serve the whole
+        group through the same handlers a rebuild uses, each order numbered from where it
+        lands in the log. Try it in a fresh shop, so the group straddles the tax change.</p>
+      <div class="road"><span class="crowd-box" id="box">🚌</span></div>
+      <div class="row">
+        <label class="slider">Customers
+          <input type="range" id="size" min="1" max="12" value="6"><b id="size-n">6</b></label>
+      </div>
+      <div class="row">
+        <button data-act="preview">👀 Preview the rush (writes nothing)</button>
+        <button class="go" data-act="serve">Serve them all</button>
+      </div>
+      <div class="verdict" id="crowd-verdict">Preview first: it shows what serving them would write.</div>
+    </div>
+
+    <div class="station" id="vault-card">
+      <h2>🔐 The vault</h2>
+      <span class="call">deny_database_access</span>
+      <p class="what">Rebuild the whole log with the database locked. Handlers that only use
+        the event never notice. One that quietly reads the table gets caught in the act.</p>
+      <div class="vault" id="vault">
+        <div class="door" id="door">🔒</div>
+        <div>
+          <label class="toggle"><input type="checkbox" id="sneaky"><span class="spy">🕵️</span>
+            Hire a sneaky handler that peeks at the table</label>
+          <div class="row"><button class="go" data-act="vault">Lock the vault and rebuild</button></div>
+        </div>
+      </div>
+      <div class="verdict" id="vault-verdict">Lock it once as-is, then hire the sneaky one.</div>
+    </div>
+  </div>
+
+  <section class="log">
+    <h2>The log <span id="log-count"></span></h2>
+    <div class="belt" id="belt"><span class="empty">Nothing sold yet.</span></div>
+  </section>
+
+  <section class="table">
+    <h2>The table — built from the log</h2>
+    <table>
+      <thead><tr><th>Order</th><th>Status</th><th>Subtotal</th><th>Tax</th><th>Rate</th><th>Total</th><th>Points</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="empty">No rows yet.</td></tr></tbody>
+    </table>
+  </section>
+
+  <footer>Every button calls the functions <code>just shop-demo</code> checks in CI, and CI
+    presses each button and checks its answer; the drawing on this page is not checked.
+    Source: <code>examples/orders/orders/shop.py</code>.</footer>
+</div>
+
+<script>
+const TAX_AT = {{ tax_change_seq }};
+const csrf = document.cookie.split("; ").find(c => c.startsWith("csrftoken="))?.split("=")[1] || "";
+const basket = {};
+let known = new Set();
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+async function call(action, body = {}) {
+  const res = await fetch(`/shop/do/${action}/`, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  draw(data);
+  return data.result;
+}
+
+function rate(r) { return Number(r) ? "new" : "old"; }
+
+function draw(state) {
+  const belt = $("belt"); belt.replaceChildren();
+  $("log-count").textContent = state.events.length ? `${state.events.length} events` : "";
+  if (!state.events.length) belt.append(el("span", "empty", "Nothing sold yet."));
+  state.events.forEach((e) => {
+    if (e.seq === TAX_AT) belt.append(el("span", "barrier", "tax changes"));
+    const chip = el("span", `chip ${e.seq < TAX_AT ? "old" : "new"}${e.order_id.startsWith("GUEST") ? " crowd" : ""}`);
+    chip.append(el("span", "s", `#${e.seq}`), document.createTextNode(e.order_id));
+    belt.append(chip);
+  });
+  belt.scrollLeft = belt.scrollWidth;
+
+  const rows = $("rows"); rows.replaceChildren();
+  const ids = Object.keys(state.table);
+  if (!ids.length) { const tr = el("tr"); const td = el("td", "empty", "No rows yet."); td.colSpan = 7; tr.append(td); rows.append(tr); }
+  ids.forEach((id) => {
+    const r = state.table[id];
+    const tr = el("tr", known.has(id) ? "" : "flash");
+    const pill = el("span", `pill ${rate(r.tax_rate)}`, `${Math.round(Number(r.tax_rate) * 100)}%`);
+    const rateTd = el("td"); rateTd.append(pill);
+    tr.append(el("td", "", id), el("td", "", r.status), el("td", "", r.subtotal), el("td", "", r.tax), rateTd, el("td", "", r.total), el("td", "", r.loyalty_points));
+    rows.append(tr);
+  });
+  known = new Set(ids);
+}
+
+function verdict(id, ok, title, detail) {
+  const v = $(id); v.className = `verdict ${ok ? "ok" : "no"}`; v.replaceChildren(el("b", "", title));
+  if (detail) v.append(detail);
+}
+
+// -- the till
+document.querySelectorAll("#menu button").forEach((b) => b.addEventListener("click", () => {
+  const sku = b.dataset.sku; basket[sku] = Math.min(9, (basket[sku] || 0) + 1);
+  b.querySelector(".n").textContent = `×${basket[sku]}`;
+}));
+function basketIsEmpty() {
+  if (Object.keys(basket).length) return false;
+  verdict("till-verdict", false, "Pick something off the menu first.",
+    el("div", "", "Click a tea, a mug or a kettle to put it in the basket, then ring it up."));
+  return true;
+}
+function clearBasket() { for (const k in basket) delete basket[k]; document.querySelectorAll("#menu .n").forEach((n) => (n.textContent = "")); }
+
+document.querySelector('[data-act="place"]').addEventListener("click", async () => {
+  if (basketIsEmpty()) return;
+  const r = await call("place", { items: basket }); clearBasket();
+  if (!r.row) { verdict("till-verdict", false, "The till refused that order.", el("div", "", r.refused || "No row was written.")); return; }
+  const receipt = el("div", "receipt", `${r.order_id}  ·  log #${r.seq}  ·  total $${r.row.total}  ·  tax ${Math.round(Number(r.row.tax_rate) * 100)}%\nrow in the table ${r.millis.toFixed(1)} ms after ringing up${r.receipts ? "  ·  receipt email ready to send" : ""}`);
+  receipt.style.whiteSpace = "pre-wrap";
+  verdict("till-verdict", true, `Sold! The row was there when the call returned.`, receipt);
+});
+document.querySelector('[data-act="bad"]').addEventListener("click", async () => {
+  const r = await call("bad");
+  const kept = r.events_after !== r.events_before;
+  verdict("till-verdict", !kept, kept ? "Uh oh: something was kept." : "Refused, and nothing was kept.",
+    el("div", "", `A price of "twelve" made the totals handler raise (${r.refused.split(":")[0]}). Log: ${r.events_before} → ${r.events_after} events, and no row for ${r.order_id}. The append rolled back with the handler.`));
+});
+document.querySelector('[data-act="twice"]').addEventListener("click", async () => {
+  if (basketIsEmpty()) return;
+  const r = await call("twice", { items: basket }); clearBasket();
+  if (!r.first.row) { verdict("till-verdict", false, "The till refused that order.", el("div", "", r.first.refused || "No row was written.")); return; }
+  const total = Number(r.first.row.total);
+  verdict("till-verdict", r.first.kept && !r.again.kept && !r.again.projected,
+    `Tapped twice, charged $${total.toFixed(2)} once (a second charge would have made it $${(2 * total).toFixed(2)}).`,
+    el("div", "", `First tap: kept at log #${r.first.seq}. Second tap, same till and same save number: ${r.again.refused}. Events appended: ${r.again.events_after - r.first.events_after}; handlers run: ${r.again.projected}.`));
+});
+document.querySelector('[data-act="rebuild"]').addEventListener("click", async () => {
+  const r = await call("rebuild"); known = new Set();
+  const again = await fetch("/shop/state/").then((x) => x.json()); draw(again);
+  verdict("till-verdict", r.identical, r.identical ? `Rebuilt ${r.rows} rows from the log: identical.` : "The rebuild disagrees!",
+    el("div", "", "Every row was deleted and the whole log replayed through the same handlers the till runs."));
+});
+
+// -- a bunch of customers all at once
+$("size").addEventListener("input", () => ($("size-n").textContent = $("size").value));
+function rateList(taxed) {
+  const ul = el("div");
+  Object.entries(taxed).forEach(([id, r]) => {
+    const line = el("div", ""); line.append(document.createTextNode(`${id} `), el("span", `pill ${rate(r)}`, `${Math.round(Number(r) * 100)}%`));
+    ul.append(line);
+  });
+  return ul;
+}
+document.querySelector('[data-act="preview"]').addEventListener("click", async () => {
+  $("box").className = "crowd-box open";
+  const r = await call("crowd", { size: Number($("size").value), preview: true });
+  const d = el("div", "", `They would land at log #${r.start_seq}. The handlers would write ${r.effects} effects; nothing has been written. `);
+  d.append(rateList(r.taxed));
+  verdict("crowd-verdict", r.agrees, r.agrees ? "A preview: what serving them would do." : "The preview taxed someone by the wrong place in the log!", d);
+});
+document.querySelector('[data-act="serve"]').addEventListener("click", async () => {
+  $("box").className = "crowd-box gone";
+  const r = await call("crowd", { size: Number($("size").value), preview: false });
+  setTimeout(() => ($("box").className = "crowd-box arrive"), 900);
+  const d = el("div", "", `Appended at log #${r.start_seq}–#${r.start_seq + r.orders - 1} and folded through the handlers in one transaction (no replay of the whole log). Each order was taxed by its own place in the log:`);
+  d.append(rateList(r.taxed));
+  verdict("crowd-verdict", r.agrees, r.agrees ? `Served ${r.orders} customers.` : "Someone was taxed by the wrong place in the log!", d);
+});
+
+// -- the vault
+document.querySelector('[data-act="vault"]').addEventListener("click", async () => {
+  const vault = $("vault"), door = $("door");
+  vault.className = "vault"; door.classList.add("spin"); door.textContent = "🔒";
+  const r = await call("vault", { sneaky: $("sneaky").checked });
+  setTimeout(() => door.classList.remove("spin"), 700);
+  if (r.orders === 0) {
+    $("vault-verdict").className = "verdict"; door.textContent = "🔒";
+    $("vault-verdict").replaceChildren(el("b", "", "The log is empty."), el("div", "", "No handler ran, so there was nothing to catch. Sell something first."));
+    return;
+  }
+  if (r.caught) {
+    vault.className = "vault alarm"; door.textContent = "🚨";
+    const d = el("div", "", "The guard stopped the query before it reached the database: ");
+    d.append(el("code", "", r.message));
+    verdict("vault-verdict", false, "Caught! A handler read the live table.", d);
+  } else {
+    vault.className = "vault sealed"; door.textContent = "✅";
+    verdict("vault-verdict", true, "Sealed: rebuilt from the log alone.",
+      el("div", "", `${r.message}; ${r.effects} effects worked out with the database locked. ${r.guard_armed ? "The lock was tested first: a direct query inside it raises." : ""}`));
+  }
+});
+
+$("reset").addEventListener("click", async () => {
+  await call("reset"); known = new Set();
+  ["till-verdict", "crowd-verdict", "vault-verdict"].forEach((id) => ($(id).className = "verdict"));
+  $("vault").className = "vault"; $("door").textContent = "🔒";
+});
+
+fetch("/shop/state/").then((r) => r.json()).then((s) => { draw(s); known = new Set(Object.keys(s.table)); });
+</script>
+</body>
+</html>
