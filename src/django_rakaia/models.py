@@ -562,6 +562,7 @@ class StreamEntry(models.Model):
 
     class Meta:
         db_table = "rakaia_streamentry"
+        verbose_name_plural = "stream entries"  # Django would say "stream entrys"
         ordering = ["stream", "offset"]
         unique_together = ["stream", "offset"]  # Enforce monotonic offset per stream
         indexes = [

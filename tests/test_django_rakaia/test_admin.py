@@ -794,3 +794,8 @@ class TestRecordedEventsCannotBeChangedFromTheAdmin:
             f"/admin/django_rakaia/streamevent/{event.pk}/change/"
         )
         assert response.status_code == 200
+
+
+def test_the_admin_sidebar_spells_stream_entries() -> None:
+    """Django pluralises by adding "s", which gave "Stream entrys"."""
+    assert StreamEntry._meta.verbose_name_plural == "stream entries"
