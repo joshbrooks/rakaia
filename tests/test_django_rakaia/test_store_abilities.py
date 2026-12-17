@@ -19,6 +19,7 @@ from rakaia import (
     KeepsGeneration,
     ListsStreams,
     ReportsGeneration,
+    ReportsSeq,
 )
 from rakaia.jsonl_store import JsonlStreamStore
 from rakaia.stamped_offsets import StampedOffsetStore
@@ -26,12 +27,12 @@ from rakaia.store import StreamStore
 from rakaia.subscription import generation_of
 
 STREAM_STORES = {
-    StreamStore: {ReportsGeneration, AdoptsGeneration, ListsStreams},
-    JsonlStreamStore: {ReportsGeneration, AdoptsGeneration, ListsStreams},
-    DjangoStreamStore: {ReportsGeneration, AdoptsGeneration, ListsStreams},
+    StreamStore: {ReportsGeneration, AdoptsGeneration, ListsStreams, ReportsSeq},
+    JsonlStreamStore: {ReportsGeneration, AdoptsGeneration, ListsStreams, ReportsSeq},
+    DjangoStreamStore: {ReportsGeneration, AdoptsGeneration, ListsStreams, ReportsSeq},
     StampedOffsetStore: {ReportsGeneration},
 }
-ABILITIES = [ReportsGeneration, AdoptsGeneration, ListsStreams]
+ABILITIES = [ReportsGeneration, AdoptsGeneration, ListsStreams, ReportsSeq]
 
 
 @pytest.mark.parametrize("store", STREAM_STORES, ids=lambda s: s.__name__)

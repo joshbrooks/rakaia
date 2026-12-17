@@ -69,14 +69,14 @@ contracts, kept in the shared vocabulary that both sides may import.** Concretel
 4. **An event's seq is the log's to report.** *Decided* (Josh, 2026-12-15): option A
    in the appendix, computed on demand through an optional `seq_of(path, offset)`
    ability, with no schema change. Storing a count (option B) waits for a measured slow
-   case.
+   case. *Built:* `ReportsSeq`, on all three stores; `append_and_project` numbers the
+   events it appended with it.
 5. **The framework can be handed events, not only a store.** Replay over a list of
    messages becomes a public entry point; reading a stream and replaying it is that,
    plus a read. Writing and projecting in one step then needs no pretend store and no
    private parts of the Django store. *Built:* `replay_messages`, fed by
    `AppendResult.messages` (every message an append stored) and the store's public
-   `using`. Until item 4, `append_and_project` still asks the Django store privately how
-   many entries come before its first new one.
+   `using`.
 6. **Optional store abilities are named contracts, never method names.** Each ability
    found today by name gets a contract beside the ones that already exist, and the code
    that asks for it checks the contract. A store written before the contract existed
@@ -196,6 +196,12 @@ enqueue "next to the live broadcast the append already sends on commit".
   migration and a Tier 2 change for anyone reading the stream model.
 - *Recommendation:* A, until a measured slow case asks for B. *Chosen.*
 
+Measured for item 4 (2026-12-17, Postgres 16 in podman on this workstation, one stream
+of 100,003 entries, 30 runs each after `ANALYZE`): `seq_of` at the stream's tail took
+7.05 ms median (17.39 ms max); the count `append_and_project` used on `main` before
+items 5 and 4, a full count plus fetching the newest entry, took 12.09 ms median (23.08 ms max); `seq_of` on a
+10-entry stream took 1.82 ms. Not the slow case that would justify option B.
+
 ### Names that mean two things
 
 Found while reviewing this seam; the glossary now records each. Renaming code is out of
@@ -222,6 +228,6 @@ Each step is one pull request under about 400 lines, stacked in this order:
 2. Abilities as contracts (item 6). Built.
 3. One decode function and a named pipeline event (item 3). Built.
 4. Replay over messages; `append_and_project` stops reaching into the store (item 5).
-   Built, except the count of earlier entries, which stays private until `seq_of`.
-5. The envelope value (item 2), built ahead of step 4; then `seq_of` (item 4).
+   Built.
+5. The envelope value (item 2), built ahead of step 4; then `seq_of` (item 4). Built.
    Item 7 waits for the Tasks proposal.

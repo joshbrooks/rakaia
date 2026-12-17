@@ -180,6 +180,7 @@ anything:
 | `get_generation(path)` | `ReportsGeneration` | a consumer notice its stream was deleted and created again, and `StampedOffsetStore` wrap it |
 | `adopt_generation(path, generation)` | `AdoptsGeneration` | `migrate_stream` keep a copied stream's stamp, so consumers resume |
 | `list_paths()` | `ListsStreams` | `migrate_all` find every stream to copy |
+| `seq_of(path, offset)` | `ReportsSeq` | a caller learn an event's position without reading the stream |
 
 A store without one still works; the caller takes its "cannot" branch.
 [ADR 0010](adr/0010-what-crosses-between-the-log-and-the-framework.md) says why the

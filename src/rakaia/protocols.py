@@ -360,6 +360,27 @@ class AdoptsGeneration(Protocol):
 
 
 @runtime_checkable
+class ReportsSeq(Protocol):
+    """An optional extra for a store that can say where an offset falls in a stream.
+
+    Handlers are chosen by an event's seq, its place counting from 0 in what
+    ``read(path)`` returns, but offsets are opaque, so without this a caller has
+    to read the whole stream and count. `django_rakaia.append_and_project` uses
+    it to number the events an append just stored.
+    """
+
+    def seq_of(self, path: str, offset: str | None) -> int:
+        """How many of `path`'s messages are at or before `offset`.
+
+        That is the seq of the first message ``read(path, offset)`` returns: 0
+        for no offset or ``"-1"``, and the stream's length for its current
+        offset (``get_current_offset``). Raises as ``read`` does for a missing
+        stream or an offset this store did not issue.
+        """
+        ...
+
+
+@runtime_checkable
 class ListsStreams(Protocol):
     """An optional extra for a store that can list every stream it holds.
 

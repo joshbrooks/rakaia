@@ -1144,6 +1144,24 @@ class JsonlStreamStore:
         # underscore as a digit separator and return a plausible wrong window.
         return self._messages(path, after_id=PLAIN.key(offset)[0])
 
+    def seq_of(self, path: str, offset: str | None) -> int:
+        """How many messages are at or before `offset`; see `ReportsSeq`.
+
+        Counts what is still on disk, as ``read`` returns it, so a stream whose
+        oldest segments were removed numbers from what remains. Reads every
+        segment, like ``read`` from the start.
+        """
+        self._require(path)
+        if not offset or offset == "-1":
+            return 0
+        through = PLAIN.key(offset)[0]
+        return sum(
+            1
+            for segment in self._relevant_segments(path, 0)
+            for record in self._read_segment(segment)
+            if int(record["id"]) <= through
+        )
+
     def get_current_offset(self, path: str) -> str | None:
         meta = self._live_meta(path)
         return None if meta is None else PLAIN.render(meta.head)

@@ -33,6 +33,9 @@ Imported from `rakaia`:
   Callers check them with `isinstance`; a store qualifies by having the method.
   `KeepsGeneration` (in `rakaia.consumer`) is the same for a consumer cursor store's
   `load_generation` / `commit_generation`.
+* `ReportsSeq` — `seq_of(path, offset)`, how many messages are at or before an
+  offset: the seq the next message gets, and the stream's length at its current
+  offset. All three stores have it; `append_and_project` numbers its events with it.
 * `StampedOffsetStore(store, stamp=...)` — wraps a server store so every offset it
   hands out reads `<generation>.<app stamp>_<offset>`; `stamp(path)` is the app's part,
   which it rotates on a restore. An offset under another stamp, or past the tail,

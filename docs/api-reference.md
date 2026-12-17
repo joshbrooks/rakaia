@@ -43,6 +43,7 @@ page is the contract.
 | `StreamServerStore` | `rakaia` | `(*args, **kwargs)` | A store that can back a Durable Streams **protocol server**. |
 | `TaggedReads` | `rakaia` | `(*args, **kwargs)` | An optional extra for a store that can return the events carrying given tags. |
 | `ReportsGeneration` | `rakaia` | `(*args, **kwargs)` | An optional extra for a store that stamps each creation of a stream. |
+| `ReportsSeq` | `rakaia` | `(*args, **kwargs)` | An optional extra for a store that can say where an offset falls in a stream. |
 | `AdoptsGeneration` | `rakaia` | `(*args, **kwargs)` | An optional extra for a store that can take another store's stream stamp. |
 | `ListsStreams` | `rakaia` | `(*args, **kwargs)` | An optional extra for a store that can list every stream it holds. |
 | `append_event` | `django_rakaia` | `(store: 'WritableStore', stream_path: 'str', payload: 'dict[str, Any]', *, label: 'str', actor: 'Any' = None, event_ts: 'float \| None' = None, metadata: 'dict[str, Any] \| None' = None, tags: 'Sequence[str]' = (), correlation_id: 'str \| None' = None) -> 'AppendResult'` | Append one enveloped event to ``stream_path``, creating the stream if absent. |
@@ -335,6 +336,6 @@ page is the contract.
 
 ## Appendix — coverage
 
-229 exported names across 17 sections. 201 carry a docstring; 28 do not and show `—` above.
+230 exported names across 17 sections. 202 carry a docstring; 28 do not and show `—` above.
 
 Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `MAX_CORRELATION_ID_LENGTH`, `MAX_TAG_LENGTH`, `Normalizer`, `OnDriftPolicy`, `OnErrorPolicy`, `OutcomeStatus`, `PollStatus`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `Stage`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `UpsertOutcome`, `VACUOUS`, `__version__`, `app`.

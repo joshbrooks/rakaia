@@ -19,6 +19,12 @@ runnable demo for each.
 - **An append reports every message it stored.** `AppendResult.messages` lists them,
   oldest first: one, or one per element when a JSON stream splits an array. `message`
   is still the last of them. The store contract suite for the protocol server checks it.
+- **A store can say where an offset falls in a stream.** `seq_of(path, offset)` gives
+  how many events are at or before an offset, which is the position the next one
+  gets, and at the stream's current offset its length. All three stores have it, named
+  by the `ReportsSeq` contract; the Django store answers with one count, without
+  loading the events. Writing and filling
+  tables in one step (`append_and_project`) now numbers its events with it.
 - **`DjangoStreamStore.using`** names the database alias the store writes to, so a
   caller can project in the same transaction as an append.
 

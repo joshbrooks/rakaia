@@ -930,15 +930,15 @@ class DjangoStreamStore:
             entries = entries[:limit]
         return [message_of(entry) for entry in entries]
 
-    def _count_before(self, path: str, offset: str) -> int:
-        """How many of `path`'s messages come before `offset`: the position the
-        message stored at `offset` has in ``read(path)``.
+    def seq_of(self, path: str, offset: str | None) -> int:
+        """How many entries are at or before `offset`; see `ReportsSeq`.
 
-        For `django_rakaia.append_and_project`, which numbers the events it just
-        appended by it.
+        One indexed ``COUNT`` over the stream's entries, without loading them.
         """
         stream = self._require(path)
-        return stream.entries.filter(offset__lt=self._parse_offset(offset)).count()
+        if offset in (None, "", "-1"):
+            return 0
+        return stream.entries.filter(offset__lte=self._parse_offset(offset)).count()
 
     def _read_since(
         self, stream: Stream, offset: str | None = None, *, limit: int | None = None

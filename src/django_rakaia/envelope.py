@@ -140,7 +140,8 @@ def fold_events(
     number, so a wrong one picks the wrong handler and can disagree with a
     rebuild once the stream is past a version boundary. It has no default, so a
     caller cannot number from 0 by forgetting it: pass the entity stream's event
-    count before this batch is appended.
+    count before this batch is appended, which a store with `ReportsSeq` gives as
+    ``store.seq_of(path, store.get_current_offset(path))``.
 
     The point is that write-time projection and rebuild-time projection run the
     *same* handler code. A consumer that instead materialises rows directly at

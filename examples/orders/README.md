@@ -67,8 +67,8 @@ Replayed again: 6 -> 6 rows — idempotent ✓
 `just orders-live` serves a live-streaming version at
 **http://localhost:8002/live/**. A background *producer* thread invents a random
 order every ~0.5–1.5 s, appends it to the event stream, and **incrementally
-replays** just the new events (`replay(start_seq=…)`) through the very same
-versioned handlers into `OrderSummary`. The page polls a JSON snapshot ~1×/sec
+replays** just the new events (`replay_messages`, fed what each append stored)
+through the very same versioned handlers into `OrderSummary`. The page polls a JSON snapshot ~1×/sec
 and shows two panels side by side: the raw **event stream** (newest first) and
 the derived **projection** table — so you watch events flow in and the read model
 update in real time.
