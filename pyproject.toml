@@ -85,23 +85,16 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.uv]
-# Keep everyone on one uv minor, so `uv.lock` is not rewritten in a newer
-# serialisation style by whoever happens to run `uv sync` next. A version bump
-# once carried a few hundred lines of unrelated dependency-marker churn purely
-# because CI ran a newer uv than the author (#118). CI pins the same version in
-# every workflow; this is the local half, and it refuses rather than rewrites.
+# The oldest uv that may touch `uv.lock`: an older one can write it in an older style.
+# No upper limit. There was one, and since package managers carry only the latest uv
+# it stopped every local command at each uv minor release. A newer uv may restyle the
+# lock when it changes it; if a diff to `uv.lock` is mostly that, move the pins below
+# first, in a change of their own.
 #
-# The range needs revisiting when uv moves a minor, and the failure mode is
-# quiet: package managers carry only the latest uv, so a stale ceiling stops
-# being installable at all rather than failing loudly. That is what happened to
-# `<0.12` — `brew install uv` could no longer produce anything satisfying it.
-# Bumping is a coordinated edit of this line and the five workflow pins; check
-# first that the new version leaves `uv.lock` untouched (0.11.32 and 0.12.10
-# were verified to emit byte-identical lockfiles, both at `revision = 3`).
-# 0.13.0 leaves a current lock alone but writes `revision = 5` on any change; the
-# first lock it wrote was 0.8.1's version bump, which carried that one line.
-# 0.14.0 leaves the lock alone too, and writes the same one as 0.13.0 for a change.
-required-version = ">=0.14.0,<0.15"
+# CI pins one exact version, in five places across the workflows (#118). Move those and
+# this floor together. A new uv also installs newer Python builds, and with them a newer
+# SQLite, so a test can change its answer in that change (#443).
+required-version = ">=0.14.0"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/rakaia", "src/django_rakaia"]
