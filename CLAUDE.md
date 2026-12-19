@@ -15,6 +15,7 @@
   suite against Postgres 16. Locally: `just test-pg` (starts a podman
   container and sets `RAKAIA_TEST_DB=postgres`), or set `RAKAIA_TEST_DB` and
   the `PG*` variables yourself. Needs `uv sync --extra postgres`.
+  `just test-pg-52` is the same run on Django 5.2, CI's other leg, in its own environment.
   Anything that asserts locking or concurrency must also be marked
   `django_db(transaction=True)`; a plain `django_db` test runs inside a
   transaction pytest-django rolls back, so a lock taken outside the code's own
