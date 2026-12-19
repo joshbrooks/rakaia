@@ -217,6 +217,9 @@ No example exercises these yet — a good place to contribute a demo:
   with `Delete`+`Exclude`).
 - `AddEventDataIndex` (indexing a key inside event data): no example covers it;
   `tests/test_django_rakaia/test_event_data_index.py` proves it on Postgres.
+- `RAKAIA_WAKE_CONSUMERS` (waking a consumer through Django Tasks): no example runs a
+  task worker; `tests/test_django_rakaia/test_wake_consumers.py` proves it with the
+  immediate backend.
 - Reading events by tag (`read_tagged`, `TaggedReads`): no example covers it; the
   contract suite `rakaia/testing/tagged_reads_contract.py` proves it.
 - Declared tables (`register(..., reads=…, writes=…)`, `UndeclaredTableWarning`):

@@ -1790,6 +1790,34 @@ $ just shop-demo
 
 ---
 
+## 55. Wake a consumer when an event arrives
+
+**The problem.** A consumer moved only when something ran it, usually a scheduled job,
+so a new event waited for the next run.
+
+Name a function that runs the consumer, and the stream that should wake it:
+
+```python
+# settings.py
+RAKAIA_WAKE_CONSUMERS = {
+    "orders": ["billing.consumers.run_invoices"],
+}
+```
+
+When an append to `orders` commits, rakaia queues a Django task that calls
+`run_invoices`. One that rolls back queues nothing. The task never carries the event,
+so the consumer still reads the stream in order from its saved cursor.
+
+**See it.** No example runs a task worker yet; the tests prove it:
+
+```console
+$ uv run pytest tests/test_django_rakaia/test_wake_consumers.py -q
+```
+
+→ Deep dive: [Subscriber cursors](subscriber-cursors.md#run-it-when-an-event-arrives)
+
+---
+
 ## Where to go next
 
 - Want the reference for handlers, upcasters and drift? → [Versioned handlers](versioned-handlers.md)

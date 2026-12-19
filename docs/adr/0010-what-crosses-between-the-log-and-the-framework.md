@@ -91,7 +91,8 @@ contracts, kept in the shared vocabulary that both sides may import.** Concretel
    wired into the write path by hand. The Postgres wake-up for long-polls stays where it
    is, because it must be sent *inside* the transaction. *Decided: not now* (Josh,
    2026-12-15). It is settled together with the Tasks proposal, and nothing is built for
-   it until then.
+   it until then. *Since* (2026-12-19): the Tasks wake-up is built as a third call beside
+   the other two, so this item is still open.
 
 Items 1, 3, 5 and 6 change no behaviour and add nothing a consumer must learn. Items 2
 and 4 add names; item 7 is deferred.
