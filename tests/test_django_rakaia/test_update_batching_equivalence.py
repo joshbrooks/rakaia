@@ -466,16 +466,6 @@ class TestWhichExclusionsAreLoadBearing:
         ("label", "model", "seed", "effects"),
         [
             pytest.param(
-                "float -0.0 vs 0.0",
-                History,
-                _history("a", "b", ts=9.0),
-                [
-                    _upd(HISTORY, {"submission_id": "a"}, ts=0.0),
-                    _upd(HISTORY, {"submission_id": "b"}, ts=-0.0),
-                ],
-                id="float-signed-zero",
-            ),
-            pytest.param(
                 "Decimal 1.0 vs 1.00",
                 Measure,
                 [{"ref": uuid.UUID(int=i), "amount": Decimal("9.99")} for i in (1, 2)],
@@ -515,8 +505,9 @@ class TestWhichExclusionsAreLoadBearing:
         Each of these is a pair of values Python calls equal and hash-equal, so
         forcing the collapse writes one member's value to the other's row. On both
         backends the column cannot tell: Django coerces an aware datetime to UTC,
-        the `DecimalField`'s scale erases the trailing zero, `-0.0` round-trips as
-        `0.0`, and `True` reaches an integer column as `1`.
+        the `DecimalField`'s scale erases the trailing zero, and `True` reaches an
+        integer column as `1`. A float's signed zero was here too until SQLite 3.55
+        began to keep the sign; it has its own test below.
 
         So these types are excluded on a Python-level argument the database does
         not support. That is still the right call — the allowlist is conservative
@@ -536,6 +527,23 @@ class TestWhichExclusionsAreLoadBearing:
             f"become load-bearing, and the docstring should say so:\n"
             f"  off: {plain}\n  on:  {batched}"
         )
+
+    def test_a_floats_signed_zero_is_a_hazard_where_the_column_keeps_the_sign(self):
+        """SQLite keeps the sign of `-0.0` in a float column from 3.55 and drops it
+        before, so which answer is right depends on the SQLite that Python was built
+        with. Where the sign is kept, batching would write `0.0` over `-0.0`, which is
+        why a float is never batched.
+        """
+        _seed(History, _history("a", "b", ts=9.0))
+        effects = [
+            _upd(HISTORY, {"submission_id": "a"}, ts=0.0),
+            _upd(HISTORY, {"submission_id": "b"}, ts=-0.0),
+        ]
+        with collapse_everything_hashable():
+            plain, batched, _, batched_n = _both_paths(History, effects)
+        assert batched_n == 1, "the collapse did not happen"
+        stored = History.objects.using(PLAIN).get(submission_id="b").ts
+        assert (batched != plain) == (repr(stored) == "-0.0")
 
     def test_the_value_type_in_the_key_is_not_load_bearing_either(self):
         """`type(v)` is part of the grouping key so that `1` and `True` do not

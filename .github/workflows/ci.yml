@@ -23,7 +23,7 @@ jobs:
           # Pin uv itself, not just the action. Unpinned, CI takes whatever is
           # latest and rewrites uv.lock in its newer style — a version-bump PR
           # once carried a few hundred lines of unrelated marker churn (#118).
-          version: "0.13.0"
+          version: "0.14.0"
 
       - name: Set up Python 3.13
         run: uv python install 3.13
@@ -137,7 +137,7 @@ jobs:
       - uses: astral-sh/setup-uv@v9.0.0
         with:
           enable-cache: true
-          version: "0.13.0"
+          version: "0.14.0"
 
       - name: Set up Python 3.13
         run: uv python install 3.13
@@ -191,7 +191,7 @@ jobs:
       - uses: astral-sh/setup-uv@v9.0.0
         with:
           enable-cache: true
-          version: "0.13.0"
+          version: "0.14.0"
 
       - name: Set up Python 3.13
         run: uv python install 3.13

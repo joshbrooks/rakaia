@@ -50,9 +50,9 @@ from .canonicalisation import DEFAULT_NORMALIZERS, Normalizer, canonical_value
 #: fresh route; being wrong costs only a collapse that does not happen.
 #:
 #: ``float``, ``Decimal``, ``datetime``, ``date``, ``time`` and ``UUID`` are
-#: excluded, though not because they are demonstrably dangerous:
-#: `tests/test_django_rakaia/test_update_batching_equivalence.py` measures that
-#: for most of them nothing would change. See `_is_collapsible_value` for the one
+#: excluded. `tests/test_django_rakaia/test_update_batching_equivalence.py`
+#: measures that for most of them nothing would change; a ``float`` is dangerous
+#: where the column keeps the sign of ``-0.0``, as SQLite does from 3.55. See `_is_collapsible_value` for the one
 #: widening, an `Enum` member over one of these types.
 _COLLAPSIBLE_DEFAULTS: tuple[type, ...] = (
     type(None),

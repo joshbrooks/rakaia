@@ -100,7 +100,8 @@ build-backend = "hatchling.build"
 # were verified to emit byte-identical lockfiles, both at `revision = 3`).
 # 0.13.0 leaves a current lock alone but writes `revision = 5` on any change; the
 # first lock it wrote was 0.8.1's version bump, which carried that one line.
-required-version = ">=0.13.0,<0.14"
+# 0.14.0 leaves the lock alone too, and writes the same one as 0.13.0 for a change.
+required-version = ">=0.14.0,<0.15"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/rakaia", "src/django_rakaia"]
