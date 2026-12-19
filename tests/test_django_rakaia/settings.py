@@ -73,6 +73,10 @@ INSTALLED_APPS = [
     "tests.test_django_rakaia.apps.TestDjangoRakaiaConfig",
     "django_extensions",
 ]
+if RAKAIA_TEST_DB == "postgres":
+    # The queue table for test_wake_real_worker.py. Tasks still run on Django's
+    # immediate backend unless a test says otherwise.
+    INSTALLED_APPS.append("django_tasks_db")
 USE_TZ = True
 SECRET_KEY = "dummy"
 ROOT_URLCONF = "tests.test_django_rakaia.urls"

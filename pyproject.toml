@@ -235,5 +235,7 @@ pythonpath = [".", "src"]
 [dependency-groups]
 dev = [
     "django-extensions>=4.1",
+    # A task backend with a worker process, for test_wake_real_worker.py only.
+    "django-tasks-db>=0.13.0",
 ]
 
