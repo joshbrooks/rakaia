@@ -125,6 +125,56 @@ than described. Outside Django, build a `rakaia.Consumer` directly and pass your
 own `ConsumerCursorStore` and `OutcomeStore`; `InMemoryConsumerCursorStore` and
 `InMemoryOutcomeStore` are the reference pair.
 
+## Run it when an event arrives
+
+Something has to call `run`. A scheduled job is the simplest, and leaves a new event
+waiting for the next run. To run the consumer as soon as an event commits, put it in a
+function that takes no arguments:
+
+```python
+# billing/consumers.py
+from django_rakaia import django_consumer, get_store
+
+
+def run_invoices():
+    django_consumer(get_store(), "orders", "invoices").run(apply, on_error="skip")
+```
+
+and name that function against its stream:
+
+```python
+# settings.py
+RAKAIA_WAKE_CONSUMERS = {
+    "orders": ["billing.consumers.run_invoices"],
+}
+```
+
+Each append to `orders` then queues one [Django task](https://docs.djangoproject.com/en/6.0/topics/tasks/)
+per function when its transaction commits, and nothing if it rolls back. Several
+events written in one call count as one append. The key is the whole stream path, not a
+prefix. A stream written over HTTP usually has a path that starts with a slash, such as
+`"/orders"`.
+
+- **You need a task backend with a worker.** Django's default backend runs a task at
+  once, in the process that queued it, so the consumer would run inside the request
+  that wrote the event. That is handy in development and in tests. A backend with a
+  worker is a separate package, such as `django-tasks-db`. The tasks go on the default
+  queue of the default backend.
+- **On Django 5.2, install `rakaia-streams[tasks]`.** Django has Tasks of its own from
+  6.0. The extra brings the framework, not a worker.
+- **Keep a scheduled run as well**, a less frequent one. An event waits for the next
+  append or the next scheduled run when the queue is down as it commits (the append
+  still succeeds and Django logs the error), when the live broadcast fails, or when
+  the consumer stops on a temporary error, such as a deadlock, while applying an event.
+  That last one does not fail the task, so a backend that retries failed tasks will not
+  retry it.
+- **Only the durable store wakes consumers**, and `manage.py check` warns if another
+  built-in store is configured.
+
+Extra wake-ups do not apply an event twice: on Postgres a second worker waits for the
+first, then finds nothing new. Waiting does occupy that worker, so run a consumer's first
+long catch-up by hand before naming it here. Rebuilds are not part of this; run those yourself.
+
 ## The reason codes rakaia records for itself
 
 A record's `reasons` are codes rather than a sentence, so "how many failed for

@@ -34,6 +34,11 @@ django = [
     "daphne>=4.2.1",
     "channels>=4.0",
 ]
+tasks = [
+    # Django Tasks for Django 5.2, for RAKAIA_WAKE_CONSUMERS. Django has its own
+    # from 6.0, which is used when it is there.
+    "django-tasks>=0.12.0",
+]
 prod = [
     "channels-redis>=4.1.0",
     "hypercorn>=0.17.0",

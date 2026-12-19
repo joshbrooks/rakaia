@@ -218,6 +218,7 @@ def write_events(
     for stream, entries in zip(streams, per_stream, strict=True):
         _publish(stream.stream_id, entries)
     notify_readers(using, (stream.stream_id for stream in streams))
+    _wake_consumers(using, (stream.stream_id for stream in streams))
     return rows, per_stream
 
 
@@ -288,6 +289,23 @@ def _publish(stream_id: str, entries: list[StreamEntry]) -> None:
 
 _channels_missing = False
 """Set once `_publish` has found `channels_signals` cannot be imported."""
+
+
+def _wake_consumers(using: str | None, paths: Iterable[str]) -> None:
+    """Queue the functions `RAKAIA_WAKE_CONSUMERS` lists for each path.
+
+    `wake_consumers` is imported only for a path the setting names, because the
+    tasks framework it needs is an optional extra on Django 5.2.
+    """
+    configured = getattr(settings, "RAKAIA_WAKE_CONSUMERS", None)
+    if not configured:
+        return
+    for path in dict.fromkeys(paths):
+        runners = configured.get(path)
+        if runners:
+            from .wake_consumers import enqueue_on_commit
+
+            enqueue_on_commit(using, runners)
 
 
 # How many event ids `DjangoStreamStore.delete` removes per statement. Well

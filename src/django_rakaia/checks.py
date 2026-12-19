@@ -20,10 +20,16 @@ about a real capability gap: the durable store broadcasts every append over
 channels as it writes it, and the file-backed store cannot, so a deployment
 that switches to it and has live consumers would find them quietly going
 silent.
+
+`rakaia.E004`, `rakaia.E005` and `rakaia.W004` are about `RAKAIA_WAKE_CONSUMERS`,
+where a bad entry is quiet: it goes wrong in a worker, far from the append.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from importlib import import_module
+from inspect import iscoroutinefunction
 from typing import Any
 
 from django.conf import settings
@@ -32,6 +38,7 @@ from django.conf import settings
 # module's whole job is returning them; aliasing it would obscure that.
 from django.core.checks import Error, Warning, register  # noqa: A004
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.module_loading import import_string
 
 from .store import BACKENDS, DEFAULT_BACKEND, import_store_factory
 
@@ -155,3 +162,99 @@ def check_stream_model_store(app_configs: Any, **kwargs: Any) -> list[Any]:  # n
             id="rakaia.W003",
         )
     ]
+
+
+def _runner_problem(runner: Any) -> str | None:
+    """Why `runner` cannot be woken, or None when it can."""
+    if not isinstance(runner, str):
+        return "is not a dotted path"
+    try:
+        function = import_string(runner)
+    except (ImportError, ValueError, TypeError) as exc:
+        return f"could not be imported: {exc}"
+    if not callable(function):
+        return "is not callable"
+    if iscoroutinefunction(function):
+        return "is an async function, which would be called and never awaited"
+    return None
+
+
+@register()
+def check_wake_consumers(app_configs: Any, **kwargs: Any) -> list[Any]:  # noqa: ARG001
+    """Verify `RAKAIA_WAKE_CONSUMERS` names functions that a task can run."""
+    configured = getattr(settings, "RAKAIA_WAKE_CONSUMERS", None)
+    if not configured:
+        return []
+    shape_hint = (
+        "Map each stream path to a list of dotted paths, such as "
+        '{"orders": ["billing.consumers.run_invoices"]}.'
+    )
+    if not isinstance(configured, Mapping):
+        return [
+            Error(
+                "RAKAIA_WAKE_CONSUMERS is not a dictionary.",
+                hint=shape_hint,
+                id="rakaia.E004",
+            )
+        ]
+    problems: list[Any] = []
+    for path, runners in configured.items():
+        if not isinstance(path, str):
+            problems.append(
+                Error(
+                    f"RAKAIA_WAKE_CONSUMERS has the key {path!r}, which is not a "
+                    "stream path.",
+                    hint=shape_hint,
+                    id="rakaia.E004",
+                )
+            )
+        if not isinstance(runners, list | tuple):
+            problems.append(
+                Error(
+                    f"RAKAIA_WAKE_CONSUMERS[{path!r}] is not a list.",
+                    hint=shape_hint,
+                    id="rakaia.E004",
+                )
+            )
+            continue
+        for runner in runners:
+            problem = _runner_problem(runner)
+            if problem is not None:
+                problems.append(
+                    Error(
+                        f"RAKAIA_WAKE_CONSUMERS[{path!r}]: {runner!r} {problem}.",
+                        hint=(
+                            "Name a function that takes no arguments and runs the "
+                            "consumer. Until this is fixed the consumer is not woken."
+                        ),
+                        id="rakaia.E004",
+                    )
+                )
+    try:
+        import_module("django_rakaia.wake_consumers")
+    except Exception as exc:
+        # Broad: with no tasks framework this is `ImproperlyConfigured`, but a
+        # `TASKS` setting that cannot take the task raises the framework's own
+        # errors, whose classes differ between Django and the backport.
+        problems.append(
+            Error(
+                f"RAKAIA_WAKE_CONSUMERS is set but its task cannot be queued: {exc}",
+                hint="Until this is fixed, appends to the streams it names raise.",
+                id="rakaia.E005",
+            )
+        )
+    backend = getattr(settings, "RAKAIA_STORE", DEFAULT_BACKEND)
+    if backend in ("memory", "jsonl"):
+        problems.append(
+            Warning(
+                f"RAKAIA_WAKE_CONSUMERS is set but RAKAIA_STORE is {backend!r}, "
+                "which wakes nothing.",
+                hint=(
+                    "Only the durable store queues wake-ups. Set RAKAIA_STORE = "
+                    "'durable', or silence this with SILENCED_SYSTEM_CHECKS if "
+                    "you build a DjangoStreamStore yourself."
+                ),
+                id="rakaia.W004",
+            )
+        )
+    return problems

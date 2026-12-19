@@ -60,6 +60,16 @@ Settings and operator commands:
   SSE holds one `LISTEN` connection per alias and wakes the readers waiting on that path,
   instead of polling every 50 ms (#290). Set it in every process that writes as well as
   the one that serves. No effect on other databases; psycopg 3 needs 3.2 or later.
+* `RAKAIA_WAKE_CONSUMERS` — off by default. Maps an exact stream path to a list of dotted
+  paths of no-argument functions, each running one consumer. Every append to that path
+  through the durable store queues one Django task per function on commit (one per append, a batch
+  being one), carrying the dotted path and never the event. Uses `django.tasks` (6.0+), or
+  the `django-tasks` backport from the `tasks` extra. Django's default backend runs the task
+  in the appending process; a real deployment needs a backend with a worker. A failure to
+  queue is logged, not raised, and a consumer that stops on a transient error is not retried,
+  so keep a scheduled run as well. Checks: `rakaia.E004` (bad
+  entry), `rakaia.E005` (tasks framework missing or unusable), `rakaia.W004` (the memory or
+  file store, which wakes nothing).
 * `RAKAIA_AUTHORIZE` — a function (or dotted path) `(scope, action)` the protocol app
   asks before every create, append, read or delete; `None` allows, a status refuses.
   Default: none, so everything is allowed. The mount bypasses Django's auth middleware.

@@ -11,6 +11,13 @@ runnable demo for each.
 
 ### Added
 
+- **A new event can wake a consumer.** `RAKAIA_WAKE_CONSUMERS` maps a stream path to
+  functions of yours that run a consumer, and each append to that stream queues one
+  Django task per function once it commits, so a consumer need not wait for the next
+  scheduled run. Off unless set. Django has Tasks from 6.0; on 5.2 install the new
+  `tasks` extra (`rakaia-streams[tasks]`). `manage.py check` reports a bad entry
+  (`rakaia.E004`), a missing or unusable tasks framework (`rakaia.E005`) and a store
+  that wakes nothing (`rakaia.W004`).
 - **Replay events you already hold.** `replay_messages(messages, stream_path, executor,
   first_seq=...)` runs a list of messages through the handlers, numbering the first one
   `first_seq` so each gets the handler version a full replay would give it. `replay()` is
