@@ -66,8 +66,9 @@ Settings and operator commands:
   being one), carrying the dotted path and never the event. Uses `django.tasks` (6.0+), or
   the `django-tasks` backport from the `tasks` extra. Django's default backend runs the task
   in the appending process; a real deployment needs a backend with a worker. A failure to
-  queue is logged, not raised, and a consumer that stops on a transient error is not retried,
-  so keep a scheduled run as well. Checks: `rakaia.E004` (bad
+  queue is logged, not raised, a consumer that stops on a transient error is not retried, and
+  a worker killed mid-task may leave its task unfinished (`django-tasks-db` 0.13.0 does), so
+  keep a scheduled run as well. Checks: `rakaia.E004` (bad
   entry), `rakaia.E005` (tasks framework missing or unusable), `rakaia.W004` (the memory or
   file store, which wakes nothing).
 * `RAKAIA_AUTHORIZE` — a function (or dotted path) `(scope, action)` the protocol app

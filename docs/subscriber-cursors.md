@@ -163,17 +163,23 @@ prefix. A stream written over HTTP usually has a path that starts with a slash, 
 - **On Django 5.2, install `rakaia-streams[tasks]`.** Django has Tasks of its own from
   6.0. The extra brings the framework, not a worker.
 - **Keep a scheduled run as well**, a less frequent one. An event waits for the next
-  append or the next scheduled run when the queue is down as it commits (the append
-  still succeeds and Django logs the error), when the live broadcast fails, or when
-  the consumer stops on a temporary error, such as a deadlock, while applying an event.
-  That last one does not fail the task, so a backend that retries failed tasks will not
-  retry it.
+  append or the next scheduled run when the queue is down as it commits, when the live
+  broadcast fails, when the worker is killed part-way and its backend does not hand the
+  task to another (`django-tasks-db` 0.13.0 leaves it marked as running), or when the
+  consumer stops on a temporary error, such as a deadlock, while applying an event. That
+  last one does not fail the task, so a backend that retries failed tasks will not retry it.
+- **Watch for a queue that is down.** The append still succeeds and Django logs an error
+  to `django.db.backends.base`, but with `DEBUG` off Django's own logging settings only
+  email that to `ADMINS`, so send it somewhere you will see it. If the queue is on another
+  server, give its connection a short timeout: the append waits for it, once per function.
 - **Only the durable store wakes consumers**, and `manage.py check` warns if another
   built-in store is configured.
 
 Extra wake-ups do not apply an event twice: on Postgres a second worker waits for the
 first, then finds nothing new. Waiting does occupy that worker, so run a consumer's first
 long catch-up by hand before naming it here. Rebuilds are not part of this; run those yourself.
+A pass that dies part-way is undone and run again from its start, so anything `apply` did
+outside that database happens twice.
 
 ## The reason codes rakaia records for itself
 

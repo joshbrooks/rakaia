@@ -1812,6 +1812,7 @@ so the consumer still reads the stream in order from its saved cursor.
 
 ```console
 $ uv run pytest tests/test_django_rakaia/test_wake_consumers.py -q
+$ just test-pg tests/test_django_rakaia/test_wake_real_worker.py -q   # separate workers
 ```
 
 → Deep dive: [Subscriber cursors](subscriber-cursors.md#run-it-when-an-event-arrives)
