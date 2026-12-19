@@ -1,5 +1,11 @@
 # Directory Update Log
 
+## 2026-12-19
+
+* **Update**: [Django integration](concepts/django-integration.md) — `RAKAIA_WAKE_CONSUMERS`,
+  which queues a Django task to run a consumer when its stream is appended to, and the
+  `tasks` extra for Django 5.2.
+
 ## 2026-12-17
 
 * **Update**: [Protocol & streams](concepts/protocol-and-streams.md) — `ReportsSeq`,

@@ -143,7 +143,7 @@ jobs:
         run: uv python install 3.13
 
       - name: Install dependencies
-        run: uv sync --extra dev --extra django --extra postgres
+        run: uv sync --extra dev --extra django --extra postgres --extra tasks
 
       - name: Swap in the oldest supported Django
         # Every later `uv run` would re-sync the lockfile's Django back in, so
