@@ -16,7 +16,7 @@ from somewhere the guard could be armed against.
 from __future__ import annotations
 
 import pytest
-from django.db import connection
+from django.db import connection, connections
 from django.test.utils import CaptureQueriesContext
 
 from django_rakaia.django_store import DjangoStreamStore
@@ -190,14 +190,13 @@ class TestItLeavesProductionAlone:
 
         reg = HandlerRegistry()
 
+        def create() -> None:
+            FinanceLine.objects.create(submission_id="leak", suku="x", delta=0)
+            connections.close_all()  # this thread's, which nothing else closes
+
         def leaky(event):  # noqa: ARG001
             with ThreadPoolExecutor(max_workers=1) as pool:
-                pool.submit(
-                    FinanceLine.objects.create,
-                    submission_id="leak",
-                    suku="x",
-                    delta=0,
-                ).result()
+                pool.submit(create).result()
             return []
 
         reg.register(name="leak", event_match=PATH, fn=leaky, effective_from=0)

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
@@ -59,10 +59,22 @@ def _count_looks(store: DjangoStreamStore) -> list[str]:
     return calls
 
 
+async def _on_another_thread(fn: Callable[..., Any], *args: Any) -> Any:
+    """Call `fn` on another thread, so over another connection, as another process
+    would, and close that connection: Django leaves it open when the thread ends."""
+
+    def call() -> Any:
+        try:
+            return fn(*args)
+        finally:
+            connections.close_all()
+
+    return await sync_to_async(call, thread_sensitive=False)()
+
+
 async def _append_soon(store: DjangoStreamStore, path: str) -> None:
-    """Append from another thread, so another connection, as another process would."""
     await asyncio.sleep(0.2)
-    await sync_to_async(store.append, thread_sensitive=False)(path, b'{"n": 1}')
+    await _on_another_thread(store.append, path, b'{"n": 1}')
 
 
 async def _listening(store: DjangoStreamStore, path: str) -> None:
@@ -122,9 +134,7 @@ async def test_an_append_to_several_streams_wakes_readers_on_each() -> None:
 
     async def append_to_both() -> None:
         await asyncio.sleep(0.2)
-        await sync_to_async(store.append_to_many, thread_sensitive=False)(
-            ["a", "b"], {"n": 1}
-        )
+        await _on_another_thread(store.append_to_many, ["a", "b"], {"n": 1})
 
     started = time.monotonic()
     writer = asyncio.create_task(append_to_both())
@@ -160,7 +170,7 @@ async def test_losing_the_listening_connection_wakes_every_waiter() -> None:
     await _listening(store, "a")
     events = [store.new_messages_event(p) for p in ("a", "b")]
 
-    ended = await sync_to_async(_end_the_listening_connection, thread_sensitive=False)()
+    ended = await _on_another_thread(_end_the_listening_connection)
 
     assert ended == 1
     await asyncio.wait_for(
@@ -185,8 +195,8 @@ async def test_an_append_that_closes_arrives_even_if_its_notification_is_lost() 
             async def close_with_a_message() -> None:
                 await asyncio.sleep(0.2)
                 with override_settings(RAKAIA_NOTIFY_READERS=False):
-                    await sync_to_async(store.append, thread_sensitive=False)(
-                        "/s", b'{"n":2}', AppendOptions(close=True)
+                    await _on_another_thread(
+                        store.append, "/s", b'{"n":2}', AppendOptions(close=True)
                     )
 
             read, _ = await asyncio.gather(
@@ -208,9 +218,7 @@ async def test_an_append_from_another_connection_wakes_the_reader() -> None:
 
     async def append_soon() -> None:
         await asyncio.sleep(0.2)
-        # Not thread-sensitive: a different thread, so a different connection,
-        # as a write from another process would be.
-        await sync_to_async(store.append, thread_sensitive=False)("s", b'{"n": 1}')
+        await _on_another_thread(store.append, "s", b'{"n": 1}')
 
     started = time.monotonic()
     writer = asyncio.create_task(append_soon())
@@ -232,7 +240,7 @@ async def test_closing_the_stream_wakes_the_reader() -> None:
 
     async def close_soon() -> None:
         await asyncio.sleep(0.2)
-        await sync_to_async(store.close_stream, thread_sensitive=False)("s")
+        await _on_another_thread(store.close_stream, "s")
 
     started = time.monotonic()
     closer = asyncio.create_task(close_soon())
@@ -260,7 +268,7 @@ async def test_deleting_the_stream_wakes_the_reader() -> None:
 
     async def delete_soon() -> None:
         await asyncio.sleep(0.2)
-        await sync_to_async(store.delete, thread_sensitive=False)("s")
+        await _on_another_thread(store.delete, "s")
 
     started = time.monotonic()
     deleter = asyncio.create_task(delete_soon())
@@ -312,7 +320,7 @@ async def test_the_listener_also_hears_appends_on_psycopg2() -> None:
             assert time.monotonic() < deadline, "listener never started"
             await asyncio.sleep(0.01)
 
-        await sync_to_async(store.append, thread_sensitive=False)("s", b'{"n": 1}')
+        await _on_another_thread(store.append, "s", b'{"n": 1}')
 
         await asyncio.wait_for(event.wait(), timeout=2.0)
     finally:
