@@ -543,6 +543,15 @@ test-pg *ARGS: pg-up
     PGUSER=postgres PGPASSWORD=postgres PGDATABASE=postgres \
     uv run pytest {{ARGS}}
 
+# The same run on Django 5.2, the oldest supported, as the other `test-postgres` CI
+# leg does. It keeps its own environment, so `.venv` stays on the locked Django.
+test-pg-52 *ARGS: pg-up
+    UV_PROJECT_ENVIRONMENT=.venv-django-5.2 uv sync --quiet --extra dev --extra django --extra postgres --extra tasks
+    uv pip install --quiet --python .venv-django-5.2 "django~=5.2.0"
+    RAKAIA_TEST_DB=postgres PGHOST=127.0.0.1 PGPORT={{PG_PORT}} \
+    PGUSER=postgres PGPASSWORD=postgres PGDATABASE=postgres \
+    .venv-django-5.2/bin/python -m pytest {{ARGS}}
+
 # Run the test suite with coverage
 test-cov:
     uv run pytest --cov=src/rakaia --cov=src/django_rakaia --cov-report=term-missing
