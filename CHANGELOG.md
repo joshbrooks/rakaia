@@ -11,6 +11,15 @@ runnable demo for each.
 
 ### Added
 
+- **An append can say how many events it expects the stream to hold.**
+  `AppendOptions(expected_count=n)` refuses the append with `ExpectedCountMismatch`,
+  writing nothing, unless the stream holds exactly `n` messages when its lock is taken,
+  so a writer that decided from a read cannot land after someone else wrote. Unlike
+  `seq`, it sees every write, including model saves. All three stores honour it.
+  **A store of your own** must now fill `StreamFacts.message_count` (always, or when
+  `asks_for_count` says a batch needs it); until it does, an append stating a count
+  raises `ValueError` there, and the server store contract suite fails nine tests.
+
 - **A new event can wake a consumer.** `RAKAIA_WAKE_CONSUMERS` maps a stream path to
   functions of yours that run a consumer, and each append to that stream queues one
   Django task per function once it commits, so a consumer need not wait for the next

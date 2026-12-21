@@ -100,6 +100,23 @@ class ContentTypeMismatch(StreamError, ValueError):
     """An append's content type disagrees with the stream's."""
 
 
+class ExpectedCountMismatch(StreamError, ValueError):
+    """An append's `expected_count` is not how many messages the stream holds.
+
+    Someone else wrote to the stream after the writer read it. ``expected`` is
+    what the append said and ``actual`` what the stream held; read again, decide
+    again, and retry with the new count.
+    """
+
+    def __init__(self, expected: int, actual: int) -> None:
+        super().__init__(
+            f"Expected count mismatch: expected {expected} messages, "
+            f"the stream holds {actual}"
+        )
+        self.expected = expected
+        self.actual = actual
+
+
 class InvalidJson(StreamError, ValueError):
     """A JSON-mode payload did not parse."""
 
@@ -495,6 +512,16 @@ def check_correlation_id(value: Any) -> str | None:
     return value
 
 
+def check_expected_count(value: Any) -> None:
+    """Raise `ValueError` unless `value` is None or a whole number of at least 0."""
+    if value is None:
+        return
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(
+            f"expected_count must be a whole number of at least 0, not {value!r}"
+        )
+
+
 @dataclass
 class AppendOptions:
     """Options for append operations."""
@@ -523,10 +550,18 @@ class AppendOptions:
     correlation_id: str | None = None
     """The business correlation id, read back as ``StreamMessage.correlation_id``.
     When None, an append takes the ambient ``provenance(correlation=...)``."""
+    expected_count: int | None = None
+    """How many messages the stream must hold before this append, or None to
+    append whatever it holds. Checked under the lock the append takes, so a
+    writer that read N messages and decided from them is refused with
+    `ExpectedCountMismatch` if anyone, with or without options, wrote since.
+    Unlike ``seq`` it sees every write. A JSON array that splits into several
+    messages counts as that many."""
 
     def __post_init__(self) -> None:
         self.tags = clean_tags(self.tags)
         check_correlation_id(self.correlation_id)
+        check_expected_count(self.expected_count)
 
     @property
     def envelope(self) -> Envelope:

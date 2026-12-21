@@ -20,6 +20,7 @@ from .append_decision import (
     AppendPlan,
     PlannedWrite,
     StreamFacts,
+    asks_for_count,
     plan_appends,
     plan_initial_write,
 )
@@ -286,6 +287,11 @@ class StreamStore:
                 closed_by=stream.closed_by,
                 content_type=stream.content_type,
                 last_seq=stream.last_seq,
+                message_count=(
+                    len(self._messages.get(path, []))
+                    if asks_for_count([options for _data, options in items])
+                    else None
+                ),
             ),
             [options for _data, options in items],
             payloads=[data for data, _options in items],

@@ -273,6 +273,46 @@ class TestStreamRowLock:
             "decided against a stale copy of the stream row"
         )
 
+    def test_a_stale_count_cannot_land_behind_a_concurrent_write(self) -> None:
+        """The forced interleave for `expected_count`: B read an empty stream
+        and appends stating 0 while A's write is in flight. With the count taken
+        under the row lock, B waits for A, counts 1, and is refused. Taken before
+        the lock, B would count 0 and land an event decided from a stale read."""
+        from rakaia.types import ExpectedCountMismatch
+
+        store = DjangoStreamStore()
+        store.create("count-lock")
+
+        a_holding = threading.Event()
+        b_started = threading.Event()
+        outcome: dict[str, Any] = {}
+
+        def writer() -> None:
+            with transaction.atomic():
+                store.append("count-lock", b'{"by": "a"}')
+                a_holding.set()
+                assert b_started.wait(timeout=10)
+                time.sleep(0.5)
+
+        def stale_writer() -> None:
+            assert a_holding.wait(timeout=10)
+            b_started.set()
+            try:
+                store.append(
+                    "count-lock", b'{"by": "b"}', AppendOptions(expected_count=0)
+                )
+                outcome["result"] = "accepted"
+            except ExpectedCountMismatch:
+                outcome["result"] = "refused"
+
+        _run(writer, stale_writer)
+
+        assert outcome["result"] == "refused", (
+            "an append stating a stale count was accepted -- the stream was "
+            "counted outside the row lock"
+        )
+        assert len(store.read("count-lock")[0]) == 1
+
     def test_concurrent_closes_settle_on_one_winner(self) -> None:
         """Two writers closing at once: exactly one may win.
 
