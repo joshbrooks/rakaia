@@ -1819,6 +1819,41 @@ $ just test-pg tests/test_django_rakaia/test_wake_real_worker.py -q   # separate
 
 ---
 
+## 56. Refuse an append decided from a stale read
+
+**The problem.** A writer reads a stream, decides from it (is there budget left? has
+this been approved already?) and appends. If someone else wrote in between, the
+decision was made on old facts. `seq` could not catch that when the other writer sent
+no `seq`, and a model save never does.
+
+State how many events you read:
+
+```python
+from rakaia import AppendOptions, ExpectedCountMismatch
+
+messages, _ = store.read(path)
+decision = decide(messages)
+try:
+    store.append(path, decision, AppendOptions(expected_count=len(messages)))
+except ExpectedCountMismatch:
+    ...  # someone wrote first: read again and decide again
+```
+
+The count is taken under the lock the append takes anyway, so two writers deciding
+from the same read cannot both land, and a refused append writes nothing. In a batch,
+each item is checked against the stream the items before it leave behind.
+
+**See it.** The store contract runs it on all three stores, and the race on Postgres:
+
+```console
+$ uv run pytest tests/test_rakaia/test_server_store_contract.py tests/test_rakaia/test_jsonl_store_contract.py tests/test_django_rakaia/test_server_store_contract.py -q -k "count and not still_counts and not limit_counts"
+$ just test-pg tests/test_django_rakaia/test_locking.py -q -k stale_count
+```
+
+→ Deep dive: [Glossary — expected count](glossary.md#expected-count)
+
+---
+
 ## Where to go next
 
 - Want the reference for handlers, upcasters and drift? → [Versioned handlers](versioned-handlers.md)

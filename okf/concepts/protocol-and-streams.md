@@ -33,6 +33,11 @@ Imported from `rakaia`:
   Callers check them with `isinstance`; a store qualifies by having the method.
   `KeepsGeneration` (in `rakaia.consumer`) is the same for a consumer cursor store's
   `load_generation` / `commit_generation`.
+* `AppendOptions(expected_count=n)` — refuse an append, writing nothing, unless the
+  stream holds exactly `n` messages when its lock is taken; raises
+  `ExpectedCountMismatch` (`expected`, `actual`). Sees every write, model saves
+  included, which `seq` does not. A store of your own fills `StreamFacts.message_count`
+  when `asks_for_count(items)` says a batch needs it.
 * `ReportsSeq` — `seq_of(path, offset)`, how many messages are at or before an
   offset: the seq the next message gets, and the stream's length at its current
   offset. All three stores have it; `append_and_project` numbers its events with it.

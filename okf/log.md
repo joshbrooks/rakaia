@@ -1,5 +1,10 @@
 # Directory Update Log
 
+## 2026-12-21
+
+* **Update**: [Protocol & streams](concepts/protocol-and-streams.md) — `expected_count`
+  on `AppendOptions`, `ExpectedCountMismatch`, and `asks_for_count` for a store author.
+
 ## 2026-12-19
 
 * **Update**: [Django integration](concepts/django-integration.md) — `RAKAIA_WAKE_CONSUMERS`,
