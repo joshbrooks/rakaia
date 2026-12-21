@@ -143,6 +143,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     ),
     "Writing your own store or executor": (
         "plan_appends",
+        "asks_for_count",
         "plan_initial_write",
         "StreamFacts",
         "AppendPlan",
@@ -277,6 +278,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "StreamError",
         "StreamNotFound",
         "SequenceConflict",
+        "ExpectedCountMismatch",
         "ContentTypeMismatch",
         "InvalidJson",
         "InvalidOffset",

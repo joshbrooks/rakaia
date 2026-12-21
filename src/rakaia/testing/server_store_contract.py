@@ -38,6 +38,7 @@ from rakaia.types import (
     ContentTypeMismatch,
     DeleteNotAllowed,
     EmptyJsonArray,
+    ExpectedCountMismatch,
     ExpiryNotAllowed,
     InvalidJson,
     ProducerAccepted,
@@ -386,6 +387,107 @@ class ServerStoreContract:
         messages, _ = store.read("s")
         assert messages == [], "a refused batch must write nothing"
         assert store.get("s").last_seq is None
+
+    # ----- expected_count: refuse a write decided from a stale read ----------
+
+    def test_an_append_stating_the_count_it_read_is_written(self, store):
+        store.create("s")
+        first = store.append("s", b'{"id": 1}', AppendOptions(expected_count=0))
+        second = store.append("s", b'{"id": 2}', AppendOptions(expected_count=1))
+        assert first.message is not None and second.message is not None
+        assert len(store.read("s")[0]) == 2
+
+    def test_a_stale_count_is_refused_and_writes_nothing(self, store):
+        store.create("s")
+        store.append("s", b'{"id": 1}')
+        with pytest.raises(ExpectedCountMismatch) as refused:
+            store.append("s", b'{"id": 2}', AppendOptions(expected_count=0))
+        assert (refused.value.expected, refused.value.actual) == (0, 1)
+        assert len(store.read("s")[0]) == 1
+
+    def test_a_write_without_options_still_moves_the_count(self, store):
+        """What `seq` cannot do: a writer that sends no `Stream-Seq` leaves the
+        last seq where it was, so a stale seq still passes, but it does change
+        the count, so a stale count does not."""
+        store.create("s")
+        store.append("s", b'{"id": 1}', AppendOptions(seq="1", expected_count=0))
+        store.append("s", b'{"id": 2}')  # someone else, sending nothing
+        with pytest.raises(ExpectedCountMismatch):
+            store.append("s", b'{"id": 3}', AppendOptions(seq="2", expected_count=1))
+
+    def test_the_count_advances_across_a_batch(self, store):
+        store.create("s")
+        store.append_many(
+            "s",
+            [
+                (b'{"id": 1}', AppendOptions(expected_count=0)),
+                (b'{"id": 2}', None),
+                (b'{"id": 3}', AppendOptions(expected_count=2)),
+            ],
+        )
+        assert len(store.read("s")[0]) == 3
+
+    def test_a_json_array_in_a_batch_moves_the_count_by_its_elements(self, store):
+        store.create("j", content_type="application/json")
+        store.append_many(
+            "j",
+            [
+                (b'[{"id": 1}, {"id": 2}]', AppendOptions(expected_count=0)),
+                (b'{"id": 3}', AppendOptions(expected_count=2)),
+            ],
+        )
+        assert len(store.read("j")[0]) == 3
+
+    def test_a_count_on_any_item_of_a_batch_is_checked(self, store):
+        """The store must count when any item asks, not only the last."""
+        store.create("s")
+        store.append_many(
+            "s", [(b'{"id": 1}', AppendOptions(expected_count=0)), (b'{"id": 2}', None)]
+        )
+        with pytest.raises(ExpectedCountMismatch):
+            store.append_many(
+                "s",
+                [(b'{"id": 3}', AppendOptions(expected_count=0)), (b'{"id": 4}', None)],
+            )
+        assert len(store.read("s")[0]) == 2
+
+    def test_a_stale_count_late_in_a_batch_writes_nothing(self, store):
+        store.create("s")
+        with pytest.raises(ExpectedCountMismatch):
+            store.append_many(
+                "s",
+                [
+                    (b'{"id": 1}', AppendOptions(expected_count=0)),
+                    (b'{"id": 2}', AppendOptions(expected_count=0)),
+                ],
+            )
+        assert store.read("s")[0] == [], "a refused batch must write nothing"
+
+    def test_a_json_array_counts_as_its_elements(self, store):
+        store.create("j", content_type="application/json")
+        store.append("j", b'[{"id": 1}, {"id": 2}]', AppendOptions(expected_count=0))
+        with pytest.raises(ExpectedCountMismatch):
+            store.append("j", b'{"id": 3}', AppendOptions(expected_count=1))
+        store.append("j", b'{"id": 3}', AppendOptions(expected_count=2))
+
+    def test_a_closed_stream_answers_closed_not_a_count(self, store):
+        store.create("s")
+        store.close_stream("s")
+        result = store.append("s", b'{"id": 1}', AppendOptions(expected_count=5))
+        assert result.stream_closed is True and result.message is None
+
+    def test_a_fenced_retry_is_a_duplicate_not_a_stale_count(self, store):
+        """A producer retrying an append that already landed sends the count it
+        read before its first attempt. Fencing answers first, so the retry is
+        absorbed rather than refused for a count its own write moved."""
+        store.create("s")
+        options = AppendOptions(
+            producer_id="p", producer_epoch=1, producer_seq=0, expected_count=0
+        )
+        store.append("s", b'{"id": 1}', options)
+        retry = store.append("s", b'{"id": 1}', options)
+        assert isinstance(retry.producer_result, ProducerDuplicate)
+        assert len(store.read("s")[0]) == 1
 
     def test_a_batch_conflicting_with_the_stream_writes_nothing(self, store):
         """The same rule, against the sequence the stream already had.

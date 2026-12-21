@@ -74,6 +74,7 @@ from . import stream_rules
 from .append_decision import (
     AppendPlan,
     StreamFacts,
+    asks_for_count,
     plan_appends,
     plan_initial_write,
 )
@@ -991,13 +992,24 @@ class JsonlStreamStore:
     ) -> AppendResult:
         return self.append_many(path, [(data, options)])[0]
 
-    @staticmethod
-    def _facts(meta: _Meta) -> StreamFacts:
+    def _facts(self, path: str, meta: _Meta, *, counted: bool) -> StreamFacts:
+        """`meta` as the append rules see it. ``counted`` adds how many messages
+        the stream holds, which takes a scan of every segment, so only an append
+        that states an ``expected_count`` pays for it."""
         return StreamFacts(
             closed=meta.closed,
             closed_by=meta.closed_by,
             content_type=meta.content_type,
             last_seq=meta.last_seq,
+            message_count=(
+                sum(
+                    1
+                    for segment in self._relevant_segments(path, 0)
+                    for _record in self._read_segment(segment)
+                )
+                if counted
+                else None
+            ),
         )
 
     def append_many(
@@ -1020,7 +1032,9 @@ class JsonlStreamStore:
                     if o is not None and (pid := o.producer_id) is not None
                 }
                 plan = plan_appends(
-                    self._facts(meta),
+                    self._facts(
+                        path, meta, counted=asks_for_count([o for _d, o in items])
+                    ),
                     [o for _d, o in items],
                     payloads=[d for d, _o in items],
                     producer_states={

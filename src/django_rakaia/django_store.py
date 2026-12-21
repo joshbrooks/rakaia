@@ -43,6 +43,7 @@ from rakaia.append_decision import (
     AppendPlan,
     PlannedWrite,
     StreamFacts,
+    asks_for_count,
     own_stamp,
     plan_appends,
     plan_initial_write,
@@ -483,18 +484,22 @@ class DjangoStreamStore:
             raise StreamNotFound(f"Stream not found: {path}") from None
 
     @staticmethod
-    def _facts(stream: Stream) -> StreamFacts:
+    def _facts(stream: Stream, *, counted: bool = False) -> StreamFacts:
         """A locked stream row as `rakaia.append_decision` sees it.
 
-        The one place a row is narrowed to the four fields an append is decided
-        from. A close is decided by `rakaia.stream_rules.decide_close`, which takes
-        the two fields it needs directly.
+        The one place a row is narrowed to the fields an append is decided from.
+        ``counted`` adds how many entries the stream holds, one ``COUNT`` taken
+        under the row lock the caller holds, so no write can land between the
+        count and the append; only an append that states an ``expected_count``
+        asks for it. A close is decided by `rakaia.stream_rules.decide_close`,
+        which takes the two fields it needs directly.
         """
         return StreamFacts(
             closed=stream.closed,
             closed_by=stream.closed_by,
             content_type=stream.content_type,
             last_seq=stream.last_seq,
+            message_count=stream.entries.count() if counted else None,
         )
 
     def _save_changes(self, stream: Stream, plan: AppendPlan) -> None:
@@ -858,7 +863,10 @@ class DjangoStreamStore:
                 if o is not None and (pid := o.producer_id) is not None
             }
             plan = plan_appends(
-                self._facts(stream),
+                self._facts(
+                    stream,
+                    counted=asks_for_count([options for _data, options in items]),
+                ),
                 [options for _data, options in items],
                 payloads=[data for data, _options in items],
                 producer_states={

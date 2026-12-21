@@ -53,7 +53,7 @@ page is the contract.
 | `migrate_all` | `rakaia` | `(source: 'ReadableStore', target: 'WritableStore', *, batch_size: 'int' = 500) -> 'list[Migration]'` | Copy every stream `source` can list, in listing order. |
 | `Migration` | `rakaia` | `(path: 'str', events: 'int', offsets_preserved: 'bool', head_preserved: 'bool', notes: 'tuple[str, ...]' = <factory>) -> None` | What one stream's copy achieved, and what it could not carry. |
 | `create_stream_event` | `django_rakaia` | `(stream_paths: str \| list[str] \| collections.abc.Callable[[django.db.models.base.Model], str \| list[str]], to_dataclass: collections.abc.Callable[[django.db.models.base.Model], typing.Any], instance: django.db.models.base.Model, action: str, using: str \| None = None) -> django_rakaia.models.StreamEvent \| None` | Create a stream event for the given model instance. |
-| `AppendOptions` | `rakaia` | `(seq: 'str \| None' = None, content_type: 'str \| None' = None, producer_id: 'str \| None' = None, producer_epoch: 'int \| None' = None, producer_seq: 'int \| None' = None, close: 'bool' = False, label: 'ChangeLabel \| str' = '', metadata: 'EnvelopeMetadata \| dict[str, Any] \| None' = None, event_ts: 'float \| None' = None, tags: 'tuple[str, ...]' = (), correlation_id: 'str \| None' = None) -> None` | Options for append operations. |
+| `AppendOptions` | `rakaia` | `(seq: 'str \| None' = None, content_type: 'str \| None' = None, producer_id: 'str \| None' = None, producer_epoch: 'int \| None' = None, producer_seq: 'int \| None' = None, close: 'bool' = False, label: 'ChangeLabel \| str' = '', metadata: 'EnvelopeMetadata \| dict[str, Any] \| None' = None, event_ts: 'float \| None' = None, tags: 'tuple[str, ...]' = (), correlation_id: 'str \| None' = None, expected_count: 'int \| None' = None) -> None` | Options for append operations. |
 | `AppendResult` | `rakaia` | `(message: 'StreamMessage \| None' = None, producer_result: 'ProducerValidationResult \| None' = None, stream_closed: 'bool' = False, event_id: 'int \| None' = None, messages: 'tuple[StreamMessage, ...]' = ()) -> None` | Result of an append operation. |
 | `CloseResult` | `rakaia` | `(final_offset: 'str' = '', already_closed: 'bool' = False, producer_result: 'ProducerValidationResult \| None' = None) -> None` | Result of a close operation. |
 | `ClosedBy` | `rakaia` | `(producer_id: 'str', epoch: 'int', seq: 'int') -> None` | Tracks which producer tuple closed a stream (for idempotent close). |
@@ -146,8 +146,9 @@ page is the contract.
 | Name | Import from | Signature | What it does |
 |---|---|---|---|
 | `plan_appends` | `rakaia` | `(facts: 'StreamFacts', items: 'Sequence[AppendOptions \| None]', *, payloads: 'Sequence[bytes]', producer_states: 'Mapping[str, ProducerState \| None] \| None' = None, now: 'float') -> 'AppendPlan'` | Decide a batch of appends and work out what each admitted item stores. |
+| `asks_for_count` | `rakaia` | `(items: 'Sequence[AppendOptions \| None]') -> 'bool'` | Whether any append in `items` states an ``expected_count``, so the store must put ``message_count`` in its `StreamFacts`. |
 | `plan_initial_write` | `rakaia` | `(content_type: 'str \| None', data: 'bytes') -> 'AppendPlan'` | What the body of a create writes, as a plan of one. |
-| `StreamFacts` | `rakaia` | `(closed: 'bool' = False, closed_by: 'ClosedBy \| None' = None, content_type: 'str \| None' = None, last_seq: 'str \| None' = None) -> None` | What the admission rules need to know about a stream, whatever the backend. |
+| `StreamFacts` | `rakaia` | `(closed: 'bool' = False, closed_by: 'ClosedBy \| None' = None, content_type: 'str \| None' = None, last_seq: 'str \| None' = None, message_count: 'int \| None' = None) -> None` | What the admission rules need to know about a stream, whatever the backend. |
 | `AppendPlan` | `rakaia` | `(verdicts: 'list[AppendVerdict]', writes: 'list[PlannedWrite \| None]', last_seq: 'str \| None' = None, close: 'bool' = False, closed_by: 'ClosedBy \| None' = None, producer_commits: 'dict[str, ProducerAccepted]' = <factory>) -> None` | The decision for a batch of appends (one append is a batch of one) and what to store for it. |
 | `AppendVerdict` | `rakaia` | `(write: 'bool', stream_closed: 'bool' = False, producer_result: 'ProducerValidationResult \| None' = None) -> None` | What the rules decided for one append. |
 | `PlannedWrite` | `rakaia` | `(payloads: 'tuple[bytes, ...]', envelope: 'Envelope' = <factory>, close: 'bool' = False) -> None` | One admitted item, as it is to be stored. |
@@ -310,6 +311,7 @@ page is the contract.
 | `StreamError` | `rakaia` | — | Base for store failures a protocol server maps to a status. |
 | `StreamNotFound` | `rakaia` | — | The stream does not exist, or has expired. |
 | `SequenceConflict` | `rakaia` | — | An append's `Stream-Seq` is not above the stream's last seq. |
+| `ExpectedCountMismatch` | `rakaia` | `(expected: 'int', actual: 'int') -> 'None'` | An append's `expected_count` is not how many messages the stream holds. |
 | `ContentTypeMismatch` | `rakaia` | — | An append's content type disagrees with the stream's. |
 | `InvalidJson` | `rakaia` | — | A JSON-mode payload did not parse. |
 | `InvalidOffset` | `rakaia` | — | An offset is syntactically valid but not one this store can read. |
@@ -336,6 +338,6 @@ page is the contract.
 
 ## Appendix — coverage
 
-230 exported names across 17 sections. 202 carry a docstring; 28 do not and show `—` above.
+232 exported names across 17 sections. 204 carry a docstring; 28 do not and show `—` above.
 
 Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `MAX_CORRELATION_ID_LENGTH`, `MAX_TAG_LENGTH`, `Normalizer`, `OnDriftPolicy`, `OnErrorPolicy`, `OutcomeStatus`, `PollStatus`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `Stage`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `UpsertOutcome`, `VACUOUS`, `__version__`, `app`.

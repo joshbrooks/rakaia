@@ -66,7 +66,9 @@ class ListStore:
 
         # Ask the rules. A refusal raises here, before anything is stored.
         plan = plan_appends(
-            StreamFacts(),  # this store has no closed streams or sequences
+            # No closed streams or sequences here, but a count is cheap, so give it
+            # always rather than only when `asks_for_count` says a batch needs it.
+            StreamFacts(message_count=len(self._messages[path])),
             [options for _data, options in events],
             payloads=[data for data, _options in events],
             now=time.time(),
@@ -204,7 +206,8 @@ All of these import from `rakaia`; the signatures are in the
 
 | Name | What a store or executor does with it |
 |---|---|
-| `plan_appends`, `StreamFacts` | Decide a batch of appends. `StreamFacts` is what you know about the stream: whether it is closed and by which producer, its content type, and its last `Stream-Seq`. |
+| `plan_appends`, `StreamFacts` | Decide a batch of appends. `StreamFacts` is what you know about the stream: whether it is closed and by which producer, its content type, its last `Stream-Seq`, and how many messages it holds. |
+| `asks_for_count` | Whether any append in a batch states an `expected_count`. Only then must you count the stream for `StreamFacts.message_count`, and count it while holding the lock your append takes, or a write can land between the count and the append. Leaving it out when asked raises `ValueError`. |
 | `AppendPlan`, `AppendVerdict`, `PlannedWrite` | What `plan_appends` returns: one verdict and one write (or `None`) per item, plus what the stream becomes afterwards (`last_seq`, `close`, `closed_by`, `producer_commits`). A verdict's `producer_result` is a `ProducerAccepted` when a producer-fenced append is written, and its `proposed_state` is what to save. |
 | `plan_initial_write` | The same, for the body of a create. |
 | `page_of`, `check_page_size` | Cut a page for `read(limit=...)`. `page_of` checks the size itself; call `check_page_size` alone to refuse a bad size before any side effect, such as extending a TTL. |
@@ -468,6 +471,7 @@ class ServerListStore:
                 closed_by=stream.closed_by,
                 content_type=stream.content_type,
                 last_seq=stream.last_seq,
+                message_count=len(self._messages[path]),
             ),
             [options for _data, options in events],
             payloads=[data for data, _options in events],

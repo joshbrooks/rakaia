@@ -67,6 +67,7 @@ from .types import (
     ContentTypeMismatch,
     DeleteNotAllowed,
     EmptyJsonArray,
+    ExpectedCountMismatch,
     ExpiryNotAllowed,
     InvalidJson,
     InvalidOffset,
@@ -98,6 +99,9 @@ STORE_FAILURE_STATUS: dict[type[StreamError], tuple[int, bytes]] = {
         b"Stream already exists with different configuration",
     ),
     SequenceConflict: (409, b"Sequence conflict"),
+    # No header sets `expected_count`, so a protocol append never raises this;
+    # mapped so a store author's own server answers a conflict as a conflict.
+    ExpectedCountMismatch: (409, b"Expected count mismatch"),
     ContentTypeMismatch: (409, b"Content-type mismatch"),
     InvalidJson: (400, b"Invalid JSON"),
     EmptyJsonArray: (400, b"Empty arrays are not allowed"),

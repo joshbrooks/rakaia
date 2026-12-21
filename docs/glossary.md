@@ -151,6 +151,29 @@ _Avoid_: dedupe, idempotency key (that names the event, not the writer).
 
 → *[producer fencing](producer-fencing.md), [protocol](protocol.md)*
 
+### Expected count
+
+How many messages a writer says a stream holds when it appends
+(`AppendOptions.expected_count`). A writer that read the stream, decided, and
+appends states the count it read; if anyone wrote since, with options or without,
+the append is refused with `ExpectedCountMismatch` and nothing is written. It is
+checked under the lock the append already takes, so two writers deciding from the
+same read cannot both land. Other event stores have a similar check by position;
+this one counts the messages the stream still holds, so it cannot tell "one removed
+and one added" from "nothing changed": a stream deleted and recreated to the same
+length between the read and the append passes. With `RAKAIA_PERMANENT_STREAMS` on, a
+delete has to be forced. Counting is a `COUNT` on Django and a scan of
+every segment on JSONL, both while other writers wait, so it costs more as a stream
+grows.
+
+`Stream-Seq` cannot do this job: it compares only with earlier appends that also
+sent one, so a model save, which sends none, slips past it.
+
+_Avoid_: expected version (a version would be a position, and this is a count),
+optimistic lock.
+
+→ *[what's new §56](whats-new.md#56-refuse-an-append-decided-from-a-stale-read)*
+
 ## Deriving state
 
 ### Projection

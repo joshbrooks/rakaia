@@ -37,9 +37,13 @@ its own storage and saves.
 3. **Producer fencing before Stream-Seq.** A retried append carries the same
    `Stream-Seq` it did the first time, so checking Stream-Seq first would raise
    `SequenceConflict` on precisely the retry that fencing exists to absorb.
-4. **Stream-Seq** last, as a plain monotonicity conflict.
+4. **Stream-Seq**, as a plain monotonicity conflict.
+5. **Expected count** last. After fencing for the same reason as Stream-Seq: a
+   retried append carries the count it saw before its own first attempt landed,
+   and fencing is what recognises it as a duplicate.
 
-Conflicts are *raised* (`ContentTypeMismatch`, `SequenceConflict`) because they
+Conflicts are *raised* (`ContentTypeMismatch`, `SequenceConflict`,
+`ExpectedCountMismatch`) because they
 are caller errors; fencing outcomes are *returned* because they are protocol
 results carrying their own statuses and headers.
 
@@ -124,6 +128,7 @@ from .types import (
     ContentTypeMismatch,
     Envelope,
     EnvelopeMetadata,
+    ExpectedCountMismatch,
     ProducerAccepted,
     ProducerDuplicate,
     ProducerState,
@@ -141,14 +146,23 @@ class StreamFacts:
     """What the admission rules need to know about a stream, whatever the backend.
 
     ``closed_by`` is the producer tuple that closed the stream, if one did, and
-    ``last_seq`` is the highest `Stream-Seq` it has accepted. These four fields
-    are all the rules read.
+    ``last_seq`` is the highest `Stream-Seq` it has accepted. ``message_count`` is
+    how many messages the stream holds, which a store need only count when an
+    append asks (`asks_for_count`); an append with an ``expected_count`` decided
+    against facts with none raises `ValueError`, since that is a store bug.
     """
 
     closed: bool = False
     closed_by: ClosedBy | None = None
     content_type: str | None = None
     last_seq: str | None = None
+    message_count: int | None = None
+
+
+def asks_for_count(items: Sequence[AppendOptions | None]) -> bool:
+    """Whether any append in `items` states an ``expected_count``, so the store
+    must put ``message_count`` in its `StreamFacts`."""
+    return any(item is not None and item.expected_count is not None for item in items)
 
 
 @dataclass(frozen=True)
@@ -238,6 +252,17 @@ def decide_append(
     seq = options.seq
     if seq is not None and facts.last_seq is not None and seq <= facts.last_seq:
         raise SequenceConflict(f"Sequence conflict: {seq} <= {facts.last_seq}")
+
+    # 5. Expected count: nobody has written since this writer read.
+    expected = options.expected_count
+    if expected is not None:
+        if facts.message_count is None:
+            raise ValueError(
+                "an append states expected_count but the store did not count the "
+                "stream; see asks_for_count"
+            )
+        if expected != facts.message_count:
+            raise ExpectedCountMismatch(expected, facts.message_count)
 
     return AppendVerdict(write=True, producer_result=producer_result)
 
@@ -380,7 +405,8 @@ def plan_appends(
     state old enough to have expired counts as absent), and ``now`` is the
     store's clock.
 
-    A content-type mismatch, a `Stream-Seq` that does not advance, a body the
+    A content-type mismatch, a `Stream-Seq` that does not advance, an
+    ``expected_count`` the stream does not hold, a body the
     stream cannot hold and a bad tag all raise before anything is stored, so the
     batch writes nothing. A closed stream and a producer the fence refuses do not
     raise: that item's verdict has ``write=False`` and its slot in ``writes`` is
@@ -394,6 +420,7 @@ def plan_appends(
     closed = facts.closed
     closed_by = facts.closed_by
     last_seq = facts.last_seq
+    message_count = facts.message_count
     close = False
     commits: dict[str, ProducerAccepted] = {}
 
@@ -408,6 +435,7 @@ def plan_appends(
                 closed_by=closed_by,
                 content_type=facts.content_type,
                 last_seq=last_seq,
+                message_count=message_count,
             ),
             opts,
             producer_state=states.get(producer_id) if producer_id is not None else None,
@@ -445,6 +473,9 @@ def plan_appends(
         seq = opts.seq
         if seq is not None:
             last_seq = seq
+        if message_count is not None:
+            # The next item is decided against the stream this one leaves.
+            message_count += len(stored)
         if producer_id is not None and isinstance(
             verdict.producer_result, ProducerAccepted
         ):
