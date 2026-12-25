@@ -17,9 +17,10 @@ whole store just to read a query parameter.
 from __future__ import annotations
 
 from rakaia.offsets import PLAIN
+from rakaia.types import Offset
 
 
-def format_offset(value: int) -> str:
+def format_offset(value: int) -> Offset:
     """Render an integer offset as the protocol's opaque, sortable string."""
     return PLAIN.render(value)
 

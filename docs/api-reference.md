@@ -32,7 +32,7 @@ page is the contract.
 
 | Name | Import from | Signature | What it does |
 |---|---|---|---|
-| `Stream` | `rakaia` | `(path: 'str', content_type: 'str \| None' = None, current_offset: 'str' = '0000000000000000_0000000000000000', last_seq: 'str \| None' = None, ttl_seconds: 'int \| None' = None, expires_at: 'str \| None' = None, created_at: 'float' = 0.0, generation: 'str' = '', last_activity_at: 'float' = 0.0, producers: 'dict[str, ProducerState]' = <factory>, closed: 'bool' = False, closed_by: 'ClosedBy \| None' = None) -> None` | Stream metadata. |
+| `Stream` | `rakaia` | `(path: 'str', content_type: 'str \| None' = None, current_offset: 'Offset' = '0000000000000000_0000000000000000', last_seq: 'str \| None' = None, ttl_seconds: 'int \| None' = None, expires_at: 'str \| None' = None, created_at: 'float' = 0.0, generation: 'str' = '', last_activity_at: 'float' = 0.0, producers: 'dict[str, ProducerState]' = <factory>, closed: 'bool' = False, closed_by: 'ClosedBy \| None' = None) -> None` | Stream metadata. |
 | `StreamStore` | `rakaia` | `(*, permanent: 'bool' = False) -> 'None'` | In-memory store for durable streams. |
 | `StampedOffsetStore` | `rakaia` | `(store: 'StreamServerStore', *, stamp: 'Callable[[str], str]') -> 'None'` | A `StreamServerStore` whose offsets carry the stream's generation and an app stamp, so an offset from another copy of the stream answers 410. |
 | `JsonlStreamStore` | `rakaia` | `(root: 'str \| Path', *, segment_size: 'int' = 10000, fsync: 'bool' = True, permanent: 'bool' = False)` | A `rakaia.StreamServerStore` over a directory of JSONL files. |
@@ -55,15 +55,17 @@ page is the contract.
 | `create_stream_event` | `django_rakaia` | `(stream_paths: str \| list[str] \| collections.abc.Callable[[django.db.models.base.Model], str \| list[str]], to_dataclass: collections.abc.Callable[[django.db.models.base.Model], typing.Any], instance: django.db.models.base.Model, action: str, using: str \| None = None) -> django_rakaia.models.StreamEvent \| None` | Create a stream event for the given model instance. |
 | `AppendOptions` | `rakaia` | `(seq: 'str \| None' = None, content_type: 'str \| None' = None, producer_id: 'str \| None' = None, producer_epoch: 'int \| None' = None, producer_seq: 'int \| None' = None, close: 'bool' = False, label: 'ChangeLabel \| str' = '', metadata: 'EnvelopeMetadata \| dict[str, Any] \| None' = None, event_ts: 'float \| None' = None, tags: 'tuple[str, ...]' = (), correlation_id: 'str \| None' = None, expected_count: 'int \| None' = None) -> None` | Options for append operations. |
 | `AppendResult` | `rakaia` | `(message: 'StreamMessage \| None' = None, producer_result: 'ProducerValidationResult \| None' = None, stream_closed: 'bool' = False, event_id: 'int \| None' = None, messages: 'tuple[StreamMessage, ...]' = ()) -> None` | Result of an append operation. |
-| `CloseResult` | `rakaia` | `(final_offset: 'str' = '', already_closed: 'bool' = False, producer_result: 'ProducerValidationResult \| None' = None) -> None` | Result of a close operation. |
+| `CloseResult` | `rakaia` | `(final_offset: 'Offset' = '', already_closed: 'bool' = False, producer_result: 'ProducerValidationResult \| None' = None) -> None` | Result of a close operation. |
 | `ClosedBy` | `rakaia` | `(producer_id: 'str', epoch: 'int', seq: 'int') -> None` | Tracks which producer tuple closed a stream (for idempotent close). |
-| `StreamMessage` | `rakaia` | `(data: 'bytes', offset: 'str', timestamp: 'float', event_ts: 'float \| None' = None, label: 'ChangeLabel \| str' = '', metadata: 'EnvelopeMetadata \| dict[str, Any] \| None' = None, tags: 'tuple[str, ...]' = (), correlation_id: 'str \| None' = None) -> None` | A single message in a stream. |
+| `StreamMessage` | `rakaia` | `(data: 'bytes', offset: 'Offset', timestamp: 'float', event_ts: 'float \| None' = None, label: 'ChangeLabel \| str' = '', metadata: 'EnvelopeMetadata \| dict[str, Any] \| None' = None, tags: 'tuple[str, ...]' = (), correlation_id: 'str \| None' = None) -> None` | A single message in a stream. |
+| `Offset` | `rakaia` | — | — |
+| `ReadPage` | `rakaia` | `(messages: ForwardRef('list[T]'), up_to_date: ForwardRef('bool'))` | What a store's ``read`` returns. It unpacks as ``messages, up_to_date``. |
 | `ChangeLabel` | `rakaia` | — | — |
 | `Envelope` | `rakaia` | `(label: 'ChangeLabel \| str' = '', metadata: 'EnvelopeMetadata \| dict[str, Any] \| None' = None, event_ts: 'float \| None' = None, tags: 'tuple[str, ...]' = (), correlation_id: 'str \| None' = None) -> None` | What an event says about itself, apart from its body. |
 | `EnvelopeMetadata` | `rakaia` | — | The metadata keys rakaia reads or writes on an event. |
-| `Poll` | `rakaia` | `(messages: 'list[StreamMessage]', cursor: 'str \| None', status: 'PollStatus', generation: 'str \| None' = None) -> None` | The result of polling a stream from a cursor. |
+| `Poll` | `rakaia` | `(messages: 'list[StreamMessage]', cursor: 'Offset \| None', status: 'PollStatus', generation: 'str \| None' = None) -> None` | The result of polling a stream from a cursor. |
 | `PollStatus` | `rakaia` | `(*values)` | Outcome of a `poll`: |
-| `poll` | `rakaia` | `(store: 'CursorStore', path: 'str', cursor: 'str \| None', *, generation: 'str \| None' = None) -> 'Poll'` | Read `path` forward from `cursor`, detecting a rewound log. |
+| `poll` | `rakaia` | `(store: 'CursorStore', path: 'str', cursor: 'Offset \| None', *, generation: 'str \| None' = None) -> 'Poll'` | Read `path` forward from `cursor`, detecting a rewound log. |
 | `poll_consumer` | `django_rakaia` | `(store: 'CursorStore', consumer_id: 'str', stream_path: 'str') -> 'Poll'` | Load this consumer's cursor and poll `stream_path` for the delta. |
 
 ## Rebuilding tables (replay)
@@ -154,7 +156,7 @@ page is the contract.
 | `AppendPlan` | `rakaia` | `(verdicts: 'list[AppendVerdict]', writes: 'list[PlannedWrite \| None]', last_seq: 'str \| None' = None, close: 'bool' = False, closed_by: 'ClosedBy \| None' = None, producer_commits: 'dict[str, ProducerAccepted]' = <factory>) -> None` | The decision for a batch of appends (one append is a batch of one) and what to store for it. |
 | `AppendVerdict` | `rakaia` | `(write: 'bool', stream_closed: 'bool' = False, producer_result: 'ProducerValidationResult \| None' = None) -> None` | What the rules decided for one append. |
 | `PlannedWrite` | `rakaia` | `(payloads: 'tuple[bytes, ...]', envelope: 'Envelope' = <factory>, close: 'bool' = False) -> None` | One admitted item, as it is to be stored. |
-| `page_of` | `rakaia` | `(messages: 'list[T]', limit: 'int \| None') -> 'tuple[list[T], bool]'` | Cut `messages` to one page: ``(page, up_to_date)``. |
+| `page_of` | `rakaia` | `(messages: 'list[T]', limit: 'int \| None') -> 'ReadPage[T]'` | Cut `messages` to one page: ``(page, up_to_date)``. |
 | `check_page_size` | `rakaia` | `(limit: 'int \| None') -> 'None'` | Raise `ValueError` for a page `limit` below 1; `None` is allowed. |
 | `check_tagged_read` | `rakaia` | `(tags: 'tuple[str, ...]', limit: 'int \| None') -> 'tuple[str, ...]'` | The cleaned `tags` of a `read_tagged` call, or `ValueError` for a bad call. |
 | `pick_tagged` | `rakaia` | `(messages: 'list[StreamMessage]', tags: 'tuple[str, ...]', *, newest_first: 'bool', limit: 'int \| None') -> 'list[StreamMessage]'` | The messages of `messages` (oldest first) that carry every one of `tags`. |
@@ -239,8 +241,8 @@ page is the contract.
 | `CursorOptions` | `rakaia` | `(interval_seconds: 'int' = 20, epoch: 'float' = 1728432000.0) -> None` | Configuration for cursor calculation. |
 | `calculate_cursor` | `rakaia` | `(options: 'CursorOptions \| None' = None) -> 'str'` | Calculate the current cursor value based on time intervals. |
 | `generate_response_cursor` | `rakaia` | `(client_cursor: 'str \| None', options: 'CursorOptions \| None' = None) -> 'str'` | Generate a cursor for a response, ensuring monotonic progression. |
-| `commit_cursor` | `django_rakaia` | `(consumer_id: 'str', stream_path: 'str', offset: 'str', *, using: 'str \| None' = None, generation: 'str \| None' = None) -> 'None'` | Persist `offset` as the consumer's cursor for `stream_path`. |
-| `load_cursor` | `django_rakaia` | `(consumer_id: 'str', stream_path: 'str', *, using: 'str \| None' = None) -> 'str \| None'` | The consumer's last committed offset for `stream_path`, or None. |
+| `commit_cursor` | `django_rakaia` | `(consumer_id: 'str', stream_path: 'str', offset: 'Offset', *, using: 'str \| None' = None, generation: 'str \| None' = None) -> 'None'` | Persist `offset` as the consumer's cursor for `stream_path`. |
+| `load_cursor` | `django_rakaia` | `(consumer_id: 'str', stream_path: 'str', *, using: 'str \| None' = None) -> 'Offset \| None'` | The consumer's last committed offset for `stream_path`, or None. |
 
 ## Consuming, and what happened to an event
 
@@ -255,8 +257,8 @@ page is the contract.
 | `DjangoConsumerCursorStore` | `django_rakaia` | `(*, using: 'str \| None' = None) -> 'None'` | A `ConsumerCursorStore` over the ``ConsumerCursor`` table. |
 | `CallerTransactionOpen` | `django_rakaia` | — | Raised when a run is started inside a transaction the caller opened. |
 | `CursorMovedBackwards` | `django_rakaia` | — | Raised when a commit would put the cursor behind where it already is. |
-| `consume` | `rakaia` | `(store: 'CursorStore', path: 'str', apply: 'Callable[[StreamMessage], Iterable[Outcome] \| None]', *, consumer: 'str', on_error: "OnErrorPolicy \| Literal['skip', 'halt']", cursor: 'str \| None' = None, commit: 'Callable[[str], None] \| None' = None, outcomes: 'OutcomeStore \| None' = None, subject_of: 'Callable[[StreamMessage], str] \| None' = None, sequence_of: 'Callable[[StreamMessage], str] \| None' = None, generation: 'str \| None' = None, commit_generation: 'Callable[[str], None] \| None' = None, transient: 'tuple[type[BaseException], ...] \| None' = None) -> 'Consumed'` | Poll `path`, apply each message, record any outcome, then commit. |
-| `Consumed` | `rakaia` | `(status: 'PollStatus', applied: 'int', outcomes: 'tuple[Outcome, ...]', cursor: 'str \| None', halted: 'bool', transient: 'bool' = False) -> None` | What one pass of the consume loop did. |
+| `consume` | `rakaia` | `(store: 'CursorStore', path: 'str', apply: 'Callable[[StreamMessage], Iterable[Outcome] \| None]', *, consumer: 'str', on_error: "OnErrorPolicy \| Literal['skip', 'halt']", cursor: 'Offset \| None' = None, commit: 'Callable[[Offset], None] \| None' = None, outcomes: 'OutcomeStore \| None' = None, subject_of: 'Callable[[StreamMessage], str] \| None' = None, sequence_of: 'Callable[[StreamMessage], str] \| None' = None, generation: 'str \| None' = None, commit_generation: 'Callable[[str], None] \| None' = None, transient: 'tuple[type[BaseException], ...] \| None' = None) -> 'Consumed'` | Poll `path`, apply each message, record any outcome, then commit. |
+| `Consumed` | `rakaia` | `(status: 'PollStatus', applied: 'int', outcomes: 'tuple[Outcome, ...]', cursor: 'Offset \| None', halted: 'bool', transient: 'bool' = False) -> None` | What one pass of the consume loop did. |
 | `OnErrorPolicy` | `rakaia` | `(*values)` | What the consume loop does with an event whose apply raised. |
 | `Outcome` | `rakaia` | `(consumer: 'str', stream_path: 'str', subject: 'str', offset: 'str \| None', sequence_key: 'str', stage: 'Stage', status: 'OutcomeStatus', reasons: 'tuple[str, ...]' = (), params: 'dict[str, str]' = <factory>, attempt: 'int' = 1) -> None` | One event's failure to be applied cleanly, as a value. |
 | `OutcomeStatus` | `rakaia` | `(*values)` | What happened, and therefore what recovery is wanted. |
@@ -340,6 +342,6 @@ page is the contract.
 
 ## Appendix — coverage
 
-234 exported names across 17 sections. 211 carry a docstring; 23 do not and show `—` above.
+236 exported names across 17 sections. 212 carry a docstring; 24 do not and show `—` above.
 
-Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `HandlerResult`, `MAX_CORRELATION_ID_LENGTH`, `MAX_TAG_LENGTH`, `Normalizer`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `VACUOUS`, `__version__`, `app`.
+Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `HandlerResult`, `MAX_CORRELATION_ID_LENGTH`, `MAX_TAG_LENGTH`, `Normalizer`, `Offset`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `VACUOUS`, `__version__`, `app`.

@@ -60,6 +60,24 @@ choices built from them would be too: use `list(OutcomeStatus)`. For a type chec
 that a `match` covers every status, match the members, as in `case OutcomeStatus.FAILED`.
 `repr(outcome)` shows the members.
 
+## A type checker asks for `Offset` where a stream position goes
+
+`Offset` is plain text with a name, and nothing changes when the code runs. A type checker
+reports plain text passed as a position; code without annotations is not checked and will
+not be told. Wrap the text once, where it enters your code, as in `Offset(row.position)`.
+
+- This applies to `read`, `peek`, `seq_of`, `poll`, `consume(cursor=...)`,
+  `commit_cursor`, `commit` on a cursor store, and building a `StreamMessage`, `Stream` or
+  `CloseResult`.
+- The offsets on messages, polls and rakaia's own stores are `Offset` already. These are
+  still `str` and need wrapping: `Outcome.offset`, `ConsumerCursor.offset`, and what you get
+  through a protocol type such as `CursorStore`.
+- A store or `commit` function of your own that declares `offset: str`, or returns a plain
+  pair from `read`, still fits rakaia's protocols. A subclass of one of rakaia's stores
+  that overrides `read` must be declared to return `ReadPage`.
+- A protocol or callback type of your own that rakaia's objects have to fit, such as
+  `Callable[[str, str, str], None]` for `commit_cursor`, needs `Offset` too.
+
 ## A type checker may report calls it used to let through
 
 Several public signatures accepted or returned anything and now name a type. Nothing changes at runtime,

@@ -2,6 +2,8 @@
 
 ## 2026-12-26
 
+* **Update**: [Protocol & streams](concepts/protocol-and-streams.md) — `Offset`, the type
+  of a stream position, and `ReadPage`, what `read` returns.
 * **Update**: [Effects & executors](concepts/effects-and-executors.md) — `HandlerResult`,
   the type of what a handler or reducer returns.
 * **Update**: [Consuming & outcomes](concepts/consuming-and-outcomes.md) — the poll status

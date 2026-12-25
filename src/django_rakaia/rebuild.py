@@ -46,7 +46,7 @@ from rakaia.drift import OnDriftPolicy
 from rakaia.effects import Executor
 from rakaia.executors import RecordingExecutor
 from rakaia.replaying import replay
-from rakaia.types import StreamMessage
+from rakaia.types import Offset, ReadPage, StreamMessage
 
 from .hermeticity import (
     AmbientDatabaseAccess,
@@ -107,14 +107,12 @@ class _Drained:
 
     messages: list[StreamMessage]
 
-    def read(
-        self, path: str, offset: str | None = None
-    ) -> tuple[list[StreamMessage], bool]:
+    def read(self, path: str, offset: Offset | None = None) -> ReadPage:
         # `replay` reads the whole stream once, from the start, and the path was
         # fixed when the drain happened; both arguments are part of the protocol
         # rather than of this use of it.
         del path, offset
-        return list(self.messages), True
+        return ReadPage(list(self.messages), True)
 
 
 def _prove_read_guard_armed(alias: str) -> None:

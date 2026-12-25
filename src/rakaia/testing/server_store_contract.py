@@ -41,6 +41,7 @@ from rakaia.types import (
     ExpectedCountMismatch,
     ExpiryNotAllowed,
     InvalidJson,
+    Offset,
     ProducerAccepted,
     ProducerDuplicate,
     ProducerInvalidEpochSeq,
@@ -61,7 +62,9 @@ async def _wait_for_messages(
     store: StreamServerStore, path: str, offset: str, timeout_seconds: float
 ) -> tuple[list[StreamMessage], bool, bool]:
     """`(messages, timed_out, closed)` for one long-poll wait on `store`."""
-    page = await LiveRead(store, path, offset, limit=None).next_page(timeout_seconds)
+    page = await LiveRead(store, path, Offset(offset), limit=None).next_page(
+        timeout_seconds
+    )
     if page is None:
         return [], True, False
     if page.messages:

@@ -63,6 +63,8 @@ RAKAIA_PUBLIC = {
     "ProducerState",
     "Stream",
     "StreamMessage",
+    "Offset",
+    "ReadPage",
     # producer validation
     "ProducerAccepted",
     "ProducerDuplicate",

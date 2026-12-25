@@ -86,9 +86,11 @@ from .types import (
     AppendResult,
     ClosedBy,
     CloseResult,
+    Offset,
     ProducerAccepted,
     ProducerState,
     ProducerValidationResult,
+    ReadPage,
     Stream,
     StreamMessage,
     StreamNotFound,
@@ -1119,8 +1121,8 @@ class JsonlStreamStore:
     # =========================================================================
 
     def read(
-        self, path: str, offset: str | None = None, *, limit: int | None = None
-    ) -> tuple[list[StreamMessage], bool]:
+        self, path: str, offset: Offset | None = None, *, limit: int | None = None
+    ) -> ReadPage:
         meta = self._require(path)
         check_page_size(limit)
         self._touch(path, meta)
@@ -1128,7 +1130,7 @@ class JsonlStreamStore:
         # the read.
         return page_of(self._read_since(path, offset), limit)
 
-    def peek(self, path: str, offset: str | None) -> list[StreamMessage]:
+    def peek(self, path: str, offset: Offset | None) -> list[StreamMessage]:
         """`read` without extending the TTL window; see `StreamServerStore.peek`."""
         self._require(path)
         return self._read_since(path, offset)
@@ -1150,7 +1152,7 @@ class JsonlStreamStore:
             limit=limit,
         )
 
-    def _read_since(self, path: str, offset: str | None) -> list[StreamMessage]:
+    def _read_since(self, path: str, offset: Offset | None) -> list[StreamMessage]:
         if not offset or offset == "-1":
             return self._messages(path)
         # `PLAIN.key` is the strict parse: it raises `ForeignOffset` for the
@@ -1158,7 +1160,7 @@ class JsonlStreamStore:
         # underscore as a digit separator and return a plausible wrong window.
         return self._messages(path, after_id=PLAIN.key(offset)[0])
 
-    def seq_of(self, path: str, offset: str | None) -> int:
+    def seq_of(self, path: str, offset: Offset | None) -> int:
         """How many messages are at or before `offset`; see `ReportsSeq`.
 
         Counts what is still on disk, as ``read`` returns it, so a stream whose
@@ -1176,7 +1178,7 @@ class JsonlStreamStore:
             if int(record["id"]) <= through
         )
 
-    def get_current_offset(self, path: str) -> str | None:
+    def get_current_offset(self, path: str) -> Offset | None:
         meta = self._live_meta(path)
         return None if meta is None else PLAIN.render(meta.head)
 

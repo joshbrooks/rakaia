@@ -57,7 +57,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .types import InvalidOffset
+from .types import InvalidOffset, Offset
 
 __all__ = [
     "COMPOUND",
@@ -192,7 +192,7 @@ class OffsetFormat:
         self.require(token)
         return tuple(int(part) for part in token.split("_"))
 
-    def render(self, *fields: int) -> str:
+    def render(self, *fields: int) -> Offset:
         """The token for these field values, zero-padded to this format's widths.
 
         Padding is what makes offsets sort byte-wise lexicographically, which the
@@ -206,9 +206,11 @@ class OffsetFormat:
                 f"{self.name} offsets have {len(self.widths)} field(s), "
                 f"got {len(fields)}: {fields!r}"
             )
-        return "_".join(f"{v:0{w}d}" for v, w in zip(fields, self.widths, strict=True))
+        return Offset(
+            "_".join(f"{v:0{w}d}" for v, w in zip(fields, self.widths, strict=True))
+        )
 
-    def first(self) -> str:
+    def first(self) -> Offset:
         """The offset a brand-new stream starts at: every field zero."""
         return self.render(*(0 for _ in self.widths))
 

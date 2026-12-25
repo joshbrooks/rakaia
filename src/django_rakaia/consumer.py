@@ -43,7 +43,7 @@ from rakaia.consumer import Consumer
 from rakaia.outcomes import Outcome
 from rakaia.protocols import CursorStore
 from rakaia.subscription import Consumed, OnErrorPolicy
-from rakaia.types import StreamMessage
+from rakaia.types import Offset, StreamMessage
 
 from .outcomes import DjangoOutcomeStore
 from .subscription import (
@@ -86,10 +86,10 @@ class DjangoConsumerCursorStore:
     def __init__(self, *, using: str | None = None) -> None:
         self.using = using
 
-    def load(self, consumer: str, stream_path: str) -> str | None:
+    def load(self, consumer: str, stream_path: str) -> Offset | None:
         return load_cursor(consumer, stream_path, using=self.using)
 
-    def commit(self, consumer: str, stream_path: str, offset: str) -> None:
+    def commit(self, consumer: str, stream_path: str, offset: Offset) -> None:
         commit_cursor(consumer, stream_path, offset, using=self.using)
 
     def load_generation(self, consumer: str, stream_path: str) -> str | None:

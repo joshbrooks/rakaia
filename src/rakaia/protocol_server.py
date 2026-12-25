@@ -72,6 +72,7 @@ from .types import (
     ExpiryNotAllowed,
     InvalidJson,
     InvalidOffset,
+    Offset,
     OffsetGone,
     ProducerAccepted,
     ProducerDuplicate,
@@ -852,7 +853,7 @@ async def _handle_read(
 
     # Handle SSE mode
     if live == "sse":
-        sse_offset = stream.current_offset if offset == "now" else (offset or "")
+        sse_offset = stream.current_offset if offset == "now" else Offset(offset or "")
         await _handle_sse(
             path,
             stream,
@@ -868,7 +869,10 @@ async def _handle_read(
         return
 
     # Convert offset=now
-    effective_offset = stream.current_offset if offset == "now" else offset
+    if offset == "now":
+        effective_offset = stream.current_offset
+    else:
+        effective_offset = None if offset is None else Offset(offset)
 
     # Catch-up mode with offset=now: return empty with tail offset
     # For regular GET, return 200 with empty body. For long-poll, fall through to wait.
@@ -994,7 +998,7 @@ async def _run_until_disconnect_or_deadline(
 async def _handle_sse(
     path: str,
     stream: Any,
-    initial_offset: str,
+    initial_offset: Offset,
     cursor: str | None,
     _scope: Scope,
     receive: Receive,

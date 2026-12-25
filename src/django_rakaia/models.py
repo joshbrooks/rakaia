@@ -15,7 +15,7 @@ from django.db import models, transaction
 from django.db.models import Max
 
 from rakaia.append_decision import own_stamp
-from rakaia.types import MAX_CORRELATION_ID_LENGTH, MAX_TAG_LENGTH, ClosedBy
+from rakaia.types import MAX_CORRELATION_ID_LENGTH, MAX_TAG_LENGTH, ClosedBy, Offset
 
 from .event_message import event_label_display
 from .offsets import format_offset
@@ -111,7 +111,7 @@ class Stream(models.Model):
         return self.stream_id
 
     @property
-    def current_offset(self) -> str:
+    def current_offset(self) -> Offset:
         """The stream head, as the protocol's opaque offset string.
 
         A property rather than a column: the high-water is already tracked
