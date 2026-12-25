@@ -48,6 +48,18 @@ code that insists on an exact `str` needs `str(status)`: putting a poll status i
 use `list(PollStatus)`. A type checker rejects plain text where one is the declared type
 of your own variable or argument.
 
+## `Outcome.stage` and `Outcome.status` hold enums
+
+Building an `Outcome` with plain text still works when it runs, and stored outcomes need no
+change. A type checker now asks for `Stage.PROJECT` rather than `"project"`, and
+`OutcomeStatus.FAILED` rather than `"failed"`. Comparing with plain text still works; use
+`str(outcome.status)` where an exact `str` is needed.
+
+`typing.get_args(OutcomeStatus)` and `typing.get_args(Stage)` are now empty, so a list of
+choices built from them would be too: use `list(OutcomeStatus)`. For a type checker to see
+that a `match` covers every status, match the members, as in `case OutcomeStatus.FAILED`.
+`repr(outcome)` shows the members.
+
 ## A type checker may report calls it used to let through
 
 Several public signatures accepted or returned anything and now name a type. Nothing changes at runtime,

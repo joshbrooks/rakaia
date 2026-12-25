@@ -5,7 +5,8 @@
 * **Update**: [Effects & executors](concepts/effects-and-executors.md) — `HandlerResult`,
   the type of what a handler or reducer returns.
 * **Update**: [Consuming & outcomes](concepts/consuming-and-outcomes.md) — the poll status
-  and `on_error` are enums, and a misspelt `on_error` raises.
+  and `on_error` are enums, as are an outcome's `stage` and `status`; a misspelt
+  `on_error` raises.
 
 ## 2026-12-21
 

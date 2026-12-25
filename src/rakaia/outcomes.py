@@ -37,29 +37,41 @@ import logging
 import types
 import typing
 from dataclasses import dataclass, field, fields
-from typing import Literal
+from enum import StrEnum
 
 logger = logging.getLogger(__name__)
 
-Stage = Literal["append", "project"]
-"""How far the event got before something went wrong.
 
-* ``append`` — it never reached the log. ``offset`` is ``None``, and ``status``
-  says whether it was lost or declined.
-* ``project`` — it is safe in the log and was not applied. Replay recovers it.
-"""
+class Stage(StrEnum):
+    """How far the event got before something went wrong.
 
-OutcomeStatus = Literal["failed", "refused", "skipped"]
-"""What happened, and therefore what recovery is wanted.
+    Unrelated to the numeric ``stage`` a handler or reducer registers with, which
+    orders the passes of a replay.
 
-* ``failed`` — something raised. A bug or a transient fault; worth an alert.
-* ``refused`` — a consumer's own rules declined it. Ordinary data quality, not an
-  incident, and *deliberate*: with ``stage="append"`` the fact is not lost, it is
-  sitting wherever the event was produced from, and fixing the data upstream is
-  what recovers it.
-* ``skipped`` — deliberately not applied and nothing is wanted. Recorded so that
-  a later reader can tell "we decided not to" from "we never saw it".
-"""
+    * ``append`` — it never reached the log. ``offset`` is ``None``, and ``status``
+      says whether it was lost or declined.
+    * ``project`` — it is safe in the log and was not applied. Replay recovers it.
+    """
+
+    APPEND = "append"
+    PROJECT = "project"
+
+
+class OutcomeStatus(StrEnum):
+    """What happened, and therefore what recovery is wanted.
+
+    * ``failed`` — something raised. A bug or a transient fault; worth an alert.
+    * ``refused`` — a consumer's own rules declined it. Ordinary data quality, not an
+      incident, and *deliberate*: with ``stage="append"`` the fact is not lost, it is
+      sitting wherever the event was produced from, and fixing the data upstream is
+      what recovers it.
+    * ``skipped`` — deliberately not applied and nothing is wanted. Recorded so that
+      a later reader can tell "we decided not to" from "we never saw it".
+    """
+
+    FAILED = "failed"
+    REFUSED = "refused"
+    SKIPPED = "skipped"
 
 
 @dataclass(frozen=True)
@@ -151,6 +163,12 @@ class Outcome:
             object.__setattr__(self, "params", dict(self.params))
         if type(self.reasons) in (list, tuple):
             object.__setattr__(self, "reasons", tuple(self.reasons))
+        # Plain text naming a member becomes that member, so an outcome read back
+        # from storage equals the one recorded. Anything else is left for the walk.
+        for name, choices in (("stage", Stage), ("status", OutcomeStatus)):
+            value = getattr(self, name)
+            if type(value) is str and value in choices:
+                object.__setattr__(self, name, choices(value))
 
         # Every declared field is checked against its declared type, and the
         # declaration is read rather than restated: a field added later is
@@ -185,12 +203,12 @@ class Outcome:
             raise ValueError(
                 f"A name saying what this outcome belongs to cannot be empty: {', '.join(empty)}."
             )
-        if self.stage == "append" and self.offset is not None:
+        if self.stage is Stage.APPEND and self.offset is not None:
             raise ValueError(
                 f"An outcome at stage='append' has no offset — the event never reached the log — "
                 f"but got offset={self.offset!r}."
             )
-        if self.stage == "project" and self.offset is None:
+        if self.stage is Stage.PROJECT and self.offset is None:
             raise ValueError(
                 "An outcome at stage='project' names an event in the log, so it needs an offset."
             )
@@ -216,7 +234,7 @@ def _check_fields(outcome: Outcome) -> dict[str, str]:
     """Every declared field against its declared type; `{field: why}` for each miss.
 
     Reads the annotations rather than naming the fields, so the rule is exactly the
-    declaration: a `Literal` admits only its members, an `int` is not a `bool`, a
+    declaration: an enum admits only its own members, an `int` is not a `bool`, a
     `tuple[str, ...]` and a `dict[str, str]` are checked element by element, and
     every `str` must be encodable. Paths into a container read as
     ``params['k']`` so the message says which value was wrong.
@@ -241,11 +259,10 @@ def _check_value(
             _check_value(path, value, others[0], problems)
             return
         raise TypeError(f"Unsupported annotation on {path}: {hint!r}")
-    if origin is Literal:
-        if type(value) is not str or value not in args:
-            problems[path] = (
-                f"expected one of {', '.join(map(repr, args))}, got {value!r}"
-            )
+    if isinstance(hint, type) and issubclass(hint, StrEnum):
+        if type(value) is not hint:
+            choices = ", ".join(repr(member.value) for member in hint)
+            problems[path] = f"expected one of {choices}, got {value!r}"
         return
     if origin is tuple:
         if type(value) is not tuple:

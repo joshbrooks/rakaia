@@ -429,7 +429,8 @@ natural key, with `retire=` for soft-delete instead of hard delete). → *[proje
 Handlers can declare a `stage=`. Replay runs stage 0 across the whole stream,
 then stage 1, and so on — so a later stage can rely on projections earlier stages
 already built. This is how one form resolves a reference another form produced,
-even out of order. → *[staged replay](staged-replay.md)*
+even out of order. The `Stage` enum is something else: it says how far an
+[outcome](#outcome)'s event got, `append` or `project`. → *[staged replay](staged-replay.md)*
 
 ### Projection reader
 

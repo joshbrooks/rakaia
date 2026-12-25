@@ -70,6 +70,7 @@ Imported from `rakaia`:
 * `Outcome` — one event's failure to apply, as an immutable value: `stage`
   (`append` / `project`) says how far the event got, `status` (`failed` /
   `refused` / `skipped`) says what happened, and together they name the recovery.
+  They are the enums `Stage` and `OutcomeStatus`; plain text is converted.
   `reasons` are codes, never an interpolated message; `params` is a flat string
   map.
 * `OutcomeStore` protocol with three implementations: `InMemoryOutcomeStore`,

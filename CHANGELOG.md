@@ -50,6 +50,9 @@ runnable demo for each.
   `UpsertOutcome` are now `StrEnum`s, and `FindingKind`, the kind of an `OrderFinding`,
   is exported. Each member compares, prints and serialises as its plain text, and the
   text is still accepted for `on_error` and `on_drift`.
+- **An outcome's `stage` and `status` are enums.** `Stage` and `OutcomeStatus` are
+  `StrEnum`s. `Outcome` turns plain text into the matching member, and the stored text is
+  unchanged, so outcomes already stored read back as before.
 - **A type checker now catches a handler that returns the wrong thing.** `register_handler`,
   `register_simple` and `register_reducer` accept a function returning a `HandlerResult`:
   one effect, any iterable of them, or `None`. A decorated function, an upcaster

@@ -228,7 +228,7 @@ The check **walks the declared fields rather than naming them**, and that is the
 recording. Five review rounds each closed one field: a map's values, then its keys, then the
 list beside it, then the plain fields — each check written where the defect was found instead
 of where the rule belongs, so the list was never more complete than the last bug. Reading the
-declaration also brought two cases nobody had reported: a value outside a `Literal`'s domain,
+declaration also brought two cases nobody had reported: a value outside the fixed choices,
 and `bool` arriving where an `int` was declared.
 
 Two consequences follow and are not obvious. A name may not be empty — a file-backed store

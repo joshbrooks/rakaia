@@ -259,8 +259,8 @@ page is the contract.
 | `Consumed` | `rakaia` | `(status: 'PollStatus', applied: 'int', outcomes: 'tuple[Outcome, ...]', cursor: 'str \| None', halted: 'bool', transient: 'bool' = False) -> None` | What one pass of the consume loop did. |
 | `OnErrorPolicy` | `rakaia` | `(*values)` | What the consume loop does with an event whose apply raised. |
 | `Outcome` | `rakaia` | `(consumer: 'str', stream_path: 'str', subject: 'str', offset: 'str \| None', sequence_key: 'str', stage: 'Stage', status: 'OutcomeStatus', reasons: 'tuple[str, ...]' = (), params: 'dict[str, str]' = <factory>, attempt: 'int' = 1) -> None` | One event's failure to be applied cleanly, as a value. |
-| `OutcomeStatus` | `rakaia` | — | — |
-| `Stage` | `rakaia` | — | — |
+| `OutcomeStatus` | `rakaia` | `(*values)` | What happened, and therefore what recovery is wanted. |
+| `Stage` | `rakaia` | `(*values)` | How far the event got before something went wrong. |
 | `OutcomeStore` | `rakaia` | `(*args, **kwargs)` | Somewhere durable to keep outcomes. |
 | `InMemoryOutcomeStore` | `rakaia` | `() -> 'None'` | An `OutcomeStore` held in a list. The reference implementation. |
 | `JsonlOutcomeStore` | `rakaia` | `(root: 'str \| Path', *, fsync: 'bool' = True)` | Outcomes kept as JSONL, one file per `(consumer, stream_path)`. |
@@ -340,6 +340,6 @@ page is the contract.
 
 ## Appendix — coverage
 
-234 exported names across 17 sections. 209 carry a docstring; 25 do not and show `—` above.
+234 exported names across 17 sections. 211 carry a docstring; 23 do not and show `—` above.
 
-Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `HandlerResult`, `MAX_CORRELATION_ID_LENGTH`, `MAX_TAG_LENGTH`, `Normalizer`, `OutcomeStatus`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `Stage`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `VACUOUS`, `__version__`, `app`.
+Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `HandlerResult`, `MAX_CORRELATION_ID_LENGTH`, `MAX_TAG_LENGTH`, `Normalizer`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `VACUOUS`, `__version__`, `app`.

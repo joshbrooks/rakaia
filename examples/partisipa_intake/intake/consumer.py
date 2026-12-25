@@ -23,7 +23,7 @@ import json
 from collections.abc import Callable, Iterable
 from typing import Protocol
 
-from rakaia.outcomes import Outcome
+from rakaia.outcomes import Outcome, OutcomeStatus, Stage
 from rakaia.types import StreamMessage
 
 
@@ -75,8 +75,8 @@ def make_apply(
                     subject=event["row_key"],
                     offset=message.offset,
                     sequence_key=event["form_key"],
-                    stage="project",
-                    status="skipped",
+                    stage=Stage.PROJECT,
+                    status=OutcomeStatus.SKIPPED,
                     reasons=("period_closed",),
                     params={"period": event["period"], "row": event["row_key"]},
                 )
