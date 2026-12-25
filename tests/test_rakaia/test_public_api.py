@@ -98,6 +98,7 @@ RAKAIA_PUBLIC = {
     "DuplicateProducesError",
     "Effect",
     "AnyEffect",
+    "HandlerResult",
     "RowEffect",
     "Upsert",
     "Update",

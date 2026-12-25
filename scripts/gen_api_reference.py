@@ -99,6 +99,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "Describing changes (effects)": (
         "Effect",
         "AnyEffect",
+        "HandlerResult",
         "Upsert",
         "Update",
         "Delete",

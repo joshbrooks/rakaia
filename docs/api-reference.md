@@ -93,6 +93,7 @@ page is the contract.
 |---|---|---|---|
 | `Effect` | `rakaia` | — | — |
 | `AnyEffect` | `rakaia` | — | — |
+| `HandlerResult` | `rakaia` | — | — |
 | `Upsert` | `rakaia` | `(model_label: 'str', lookup: 'dict[str, Any]', defaults: 'dict[str, Any] \| None' = None, produces: 'str \| None' = None) -> None` | Create the row matching ``lookup``, or update it in place — the replay-safe write. Re-applying converges to the same row. |
 | `Update` | `rakaia` | `(model_label: 'str', lookup: 'dict[str, Any]', defaults: 'dict[str, Any] \| None' = None) -> None` | Update-if-exists: the rows matching ``lookup`` are updated in place and **never** inserted (a no-op when nothing matches or ``defaults`` is empty). |
 | `Delete` | `rakaia` | `(model_label: 'str', lookup: 'dict[str, Any]', spare: 'Exclude \| SpareKeys \| None' = None) -> None` | Hard-delete the rows matching ``lookup``, minus any ``spare``. |
@@ -110,15 +111,15 @@ page is the contract.
 
 | Name | Import from | Signature | What it does |
 |---|---|---|---|
-| `register_handler` | `rakaia` | `(name: 'str', event_match: 'str \| Iterable[str]', effective_from: 'int', effective_to: 'int \| None' = None, *, match_field: 'str \| None' = None, stage: 'int' = 0, registry: 'HandlerRegistry \| None' = None, reads: 'str \| Iterable[str] \| None' = None, writes: 'str \| Iterable[str] \| None' = None) -> 'Callable[[Callable[..., Any]], Callable[..., Any]]'` | Decorator that registers a handler version with the default registry. |
-| `register_reducer` | `rakaia` | `(name: 'str', stage: 'int', *, registry: 'HandlerRegistry \| None' = None) -> 'Callable[[Callable[..., Any]], Callable[..., Any]]'` | Decorator that registers a per-stage reduce step with the default registry. |
-| `register_simple` | `rakaia` | `(name: 'str', event_match: 'str \| Iterable[str]', *, match_field: 'str \| None' = None, stage: 'int' = 0, registry: 'HandlerRegistry \| None' = None, reads: 'str \| Iterable[str] \| None' = None, writes: 'str \| Iterable[str] \| None' = None) -> 'Callable[[Callable[..., Any]], Callable[..., Any]]'` | Register an always-on handler — the common "just project" case. |
-| `register_upcaster` | `rakaia` | `(event_match: 'str', from_version: 'int', *, match_field: 'str \| None' = None, registry: 'UpcasterRegistry \| None' = None) -> 'Callable[[Callable[[dict[str, Any]], dict[str, Any]]], Callable[[dict[str, Any]], dict[str, Any]]]'` | Decorator that registers an upcaster from `from_version` to `from_version+1`. |
+| `register_handler` | `rakaia` | `(name: 'str', event_match: 'str \| Iterable[str]', effective_from: 'int', effective_to: 'int \| None' = None, *, match_field: 'str \| None' = None, stage: 'int' = 0, registry: 'HandlerRegistry \| None' = None, reads: 'str \| Iterable[str] \| None' = None, writes: 'str \| Iterable[str] \| None' = None) -> 'Callable[[_HandlerT], _HandlerT]'` | Decorator that registers a handler version with the default registry. |
+| `register_reducer` | `rakaia` | `(name: 'str', stage: 'int', *, registry: 'HandlerRegistry \| None' = None) -> 'Callable[[_HandlerT], _HandlerT]'` | Decorator that registers a per-stage reduce step with the default registry. |
+| `register_simple` | `rakaia` | `(name: 'str', event_match: 'str \| Iterable[str]', *, match_field: 'str \| None' = None, stage: 'int' = 0, registry: 'HandlerRegistry \| None' = None, reads: 'str \| Iterable[str] \| None' = None, writes: 'str \| Iterable[str] \| None' = None) -> 'Callable[[_HandlerT], _HandlerT]'` | Register an always-on handler — the common "just project" case. |
+| `register_upcaster` | `rakaia` | `(event_match: 'str', from_version: 'int', *, match_field: 'str \| None' = None, registry: 'UpcasterRegistry \| None' = None) -> 'Callable[[_UpcasterT], _UpcasterT]'` | Decorator that registers an upcaster from `from_version` to `from_version+1`. |
 | `upcast` | `rakaia` | `(event: 'dict[str, Any]', event_match: 'str', *, registry: 'UpcasterRegistry \| None' = None, drift: 'DriftLedger \| None' = None) -> 'dict[str, Any]'` | Normalise `event` to the current schema for `event_match`. |
 | `HandlerRegistry` | `rakaia` | `(store: 'WritableStore \| None' = None, *, stream_path: 'str' = '__rakaia__:handlers') -> 'None'` | Registry of versioned handlers, optionally backed by a meta-stream. |
 | `UpcasterRegistry` | `rakaia` | `(store: 'WritableStore \| None' = None, *, stream_path: 'str' = '__rakaia__:upcasters') -> 'None'` | Registry of schema-version upcasters, keyed by (event_match, from_version, match_field). |
-| `HandlerVersion` | `rakaia` | `(name: 'str', event_match: 'str \| frozenset[str]', effective_from: 'int', effective_to: 'int \| None', fn: 'Callable[..., Any]', dotted_path: 'str', source_hash: 'str', match_field: 'str \| None' = None, stage: 'int' = 0, registered_in: 'str \| None' = None, reference_hash: 'str \| None' = None, reads: 'frozenset[str] \| None' = None, writes: 'frozenset[str] \| None' = None) -> None` | One registered version of a handler. |
-| `ReducerVersion` | `rakaia` | `(name: 'str', stage: 'int', fn: 'Callable[..., Any]', dotted_path: 'str', source_hash: 'str', registered_in: 'str \| None' = None) -> None` | A per-stage reduce step: recompute an aggregate once from the projections. |
+| `HandlerVersion` | `rakaia` | `(name: 'str', event_match: 'str \| frozenset[str]', effective_from: 'int', effective_to: 'int \| None', fn: 'Callable[..., HandlerResult]', dotted_path: 'str', source_hash: 'str', match_field: 'str \| None' = None, stage: 'int' = 0, registered_in: 'str \| None' = None, reference_hash: 'str \| None' = None, reads: 'frozenset[str] \| None' = None, writes: 'frozenset[str] \| None' = None) -> None` | One registered version of a handler. |
+| `ReducerVersion` | `rakaia` | `(name: 'str', stage: 'int', fn: 'Callable[..., HandlerResult]', dotted_path: 'str', source_hash: 'str', registered_in: 'str \| None' = None) -> None` | A per-stage reduce step: recompute an aggregate once from the projections. |
 | `UpcasterVersion` | `rakaia` | `(event_match: 'str', from_version: 'int', fn: 'Callable[[dict[str, Any]], dict[str, Any]]', dotted_path: 'str', source_hash: 'str', match_field: 'str \| None' = None, registered_in: 'str \| None' = None) -> None` | One registered upcaster: transforms event from `from_version` to next. |
 | `get_default_registry` | `rakaia` | `() -> 'HandlerRegistry'` | Return the process-wide default handler registry. |
 | `get_default_upcaster_registry` | `rakaia` | `() -> 'UpcasterRegistry'` | Return the process-wide default upcaster registry. |
@@ -338,6 +339,6 @@ page is the contract.
 
 ## Appendix — coverage
 
-232 exported names across 17 sections. 204 carry a docstring; 28 do not and show `—` above.
+233 exported names across 17 sections. 204 carry a docstring; 29 do not and show `—` above.
 
-Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `MAX_CORRELATION_ID_LENGTH`, `MAX_TAG_LENGTH`, `Normalizer`, `OnDriftPolicy`, `OnErrorPolicy`, `OutcomeStatus`, `PollStatus`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `Stage`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `UpsertOutcome`, `VACUOUS`, `__version__`, `app`.
+Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `HandlerResult`, `MAX_CORRELATION_ID_LENGTH`, `MAX_TAG_LENGTH`, `Normalizer`, `OnDriftPolicy`, `OnErrorPolicy`, `OutcomeStatus`, `PollStatus`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `Stage`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `UpsertOutcome`, `VACUOUS`, `__version__`, `app`.

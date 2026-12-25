@@ -260,8 +260,12 @@ class ExternalEffect:
     """Opaque payload."""
 
 
-#: Anything a handler or reducer may return.
+#: One effect of any kind, external ones included.
 AnyEffect = Upsert | Update | Delete | Retire | ExternalEffect
+
+#: What a handler or reducer returns: one effect, any iterable of them (a list, or a
+#: generator), or None for nothing to do.
+HandlerResult = AnyEffect | Iterable[AnyEffect] | None
 
 
 # =============================================================================

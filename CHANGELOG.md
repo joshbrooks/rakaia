@@ -46,6 +46,11 @@ runnable demo for each.
 
 ### Changed
 
+- **A type checker now catches a handler that returns the wrong thing.** `register_handler`,
+  `register_simple` and `register_reducer` accept a function returning a `HandlerResult`:
+  one effect, any iterable of them, or `None`. A decorated function, an upcaster
+  included, also keeps its own type instead of becoming "any callable". Nothing changes
+  at runtime.
 - **More of the public interface has real types.** `create_app` and `get_asgi_app` return
   an ASGI application type, a store's `run_sync` returns what the call it was given
   returns, and `append_if_changed`, `fold_events` and `materialize_history` name the
