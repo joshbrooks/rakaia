@@ -7,7 +7,7 @@
   plain `uv run` bootstraps only the zero-dependency core package, so tests fail
   with `No module named pytest` until the extras are synced.
 - CI (`.github/workflows/ci.yml`) runs `ruff check`, `ruff format --check`,
-  `pyright src/`, `pytest`, and `zensical build`; run those before pushing.
+  `pyright`, `pytest`, and `zensical build`; run those before pushing.
 - **Postgres leg.** The default `pytest` run is SQLite, where every
   `select_for_update()` in `django_rakaia` is a no-op — Django emits
   `FOR UPDATE` only when the backend reports `has_select_for_update`, and the
@@ -49,7 +49,8 @@
   lock belongs in one of those two files, marked `transaction=True`, and must
   be shown to fail with the lock removed** — two earlier attempts passed with
   and without it, which is the failure mode these tests exist to avoid.
-- **pyright is a hard gate** and `src/` is expected at zero errors. Run
+- **pyright is a hard gate** over `src/` and `tests/typing/`, at zero errors. The second
+  calls the public API as an app would; `[tool.pyright]` decides the paths, so pass none. Run
   `just typecheck`, which pins `PYRIGHT_PYTHON_FORCE_VERSION` to the version in
   the lockfile. Do **not** set it to `latest`, which this file used to advise:
   pyright nags that a newer release exists, and taking its suggestion typechecks

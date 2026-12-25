@@ -56,7 +56,7 @@ jobs:
         # typecheck against different releases.
         env:
           PYRIGHT_PYTHON_FORCE_VERSION: "1.1.414"
-        run: uv run pyright src/
+        run: uv run pyright
 
       - name: Check the export lists match _EXPORTS
         # `__all__` and the TYPE_CHECKING imports are written from `_EXPORTS` by
