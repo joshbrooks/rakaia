@@ -55,6 +55,7 @@ FRAMEWORK = {
     "executors",
     "history",
     "order_check",
+    "payloads",
     "projections",
     "registration_log",
     "registry",

@@ -168,6 +168,9 @@ RAKAIA_PUBLIC = {
     "RakaiaError",
     "UNHANDLED",
     "UndecodableEventError",
+    "PayloadMismatchError",
+    "decode_payload",
+    "encode_payload",
     # subscriptions
     "Poll",
     "PollStatus",

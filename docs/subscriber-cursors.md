@@ -185,7 +185,7 @@ outside that database happens twice.
 
 A record's `reasons` are codes rather than a sentence, so "how many failed for
 this reason" is something you count rather than grep. The codes on an outcome
-*your* consumer records are yours — rakaia never looks at them. These ten are the
+*your* consumer records are yours — rakaia never looks at them. These are the
 ones rakaia writes when the failure is its own, and they are a closed, published
 set: adding one is a public API change, and renaming one breaks whatever an
 operator has been counting.
@@ -200,6 +200,7 @@ operator has been counting.
 | `handler_drift` | a handler's source changed since it was registered |
 | `missing_reader` | a staged replay was run without the reader its later stages need |
 | `undecodable_event` | the event's payload is not readable as JSON |
+| `payload_mismatch` | the event does not fit the dataclass declared for it |
 | `merge_key` | a merged stream's events lack, or disagree about, the ordering key |
 | `multiple_rows_matched` | an upsert's lookup matched more than one row, on the in-memory executor |
 | `unhandled` | anything else — your `apply` raised, and the exception's type is in `params` |

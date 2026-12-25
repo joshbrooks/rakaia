@@ -126,6 +126,7 @@ if TYPE_CHECKING:
         encode_outcome,
         outcome_order,
     )
+    from .payloads import PayloadMismatchError, decode_payload, encode_payload
     from .producer import is_producer_state_expired
     from .projections import (
         project_latest,
@@ -388,6 +389,9 @@ _EXPORTS: dict[str, str] = {
     "ReplayResult": "rakaia.replaying",
     "MissingReaderError": "rakaia.replaying",
     "UndecodableEventError": "rakaia.decoding",
+    "PayloadMismatchError": "rakaia.payloads",
+    "decode_payload": "rakaia.payloads",
+    "encode_payload": "rakaia.payloads",
     "MergeKeyError": "rakaia.replaying",
     "TouchedSubject": "rakaia.replaying",
     "DriftLedger": "rakaia.drift",
@@ -537,6 +541,7 @@ __all__ = [
     "Outcome",
     "OutcomeStatus",
     "OutcomeStore",
+    "PayloadMismatchError",
     "PipelineStep",
     "PlannedWrite",
     "Poll",
@@ -616,7 +621,9 @@ __all__ = [
     "decide_close",
     "decide_create",
     "decode_outcome",
+    "decode_payload",
     "encode_outcome",
+    "encode_payload",
     "envelope_actor",
     "generate_response_cursor",
     "get_default_registry",

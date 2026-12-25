@@ -336,12 +336,15 @@ page is the contract.
 | `UpcasterConflictError` | `rakaia` | — | Two upcasters were registered for the same (event_match, from_version). |
 | `MissingReaderError` | `rakaia` | — | A staged replay was asked to run with no projection reader. |
 | `UndecodableEventError` | `rakaia` | — | An event's stored bytes are not decodable JSON. |
+| `PayloadMismatchError` | `rakaia` | `(path: 'str', expected: 'str' = '') -> 'None'` | An event does not fit the dataclass it was to be read as. |
+| `decode_payload` | `rakaia` | `(payload_type: 'type[T]', event: 'Mapping[str, Any]') -> 'T'` | Build a `payload_type` from an event's dict. |
+| `encode_payload` | `rakaia` | `(payload: 'Any') -> 'dict[str, Any]'` | The event dict for a frozen dataclass; the inverse of `decode_payload`. |
 | `MergeKeyError` | `rakaia` | — | A merge cannot order its events: the order key is missing from an event, or its values are not mutually comparable across them. |
 
 ---
 
 ## Appendix — coverage
 
-236 exported names across 17 sections. 212 carry a docstring; 24 do not and show `—` above.
+239 exported names across 17 sections. 215 carry a docstring; 24 do not and show `—` above.
 
 Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `HandlerResult`, `MAX_CORRELATION_ID_LENGTH`, `MAX_TAG_LENGTH`, `Normalizer`, `Offset`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `VACUOUS`, `__version__`, `app`.

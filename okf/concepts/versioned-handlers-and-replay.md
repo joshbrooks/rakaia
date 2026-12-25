@@ -57,6 +57,9 @@ Imported from `rakaia`:
   `rakaia.decoding.decode_event`) naming its stream and seq, or its offset when only
   messages were passed, from replay, `merge_replay`, `project_latest` and
   `history_effects` alike.
+* Typed payloads (ADR 0011): `decode_payload(cls, event)` builds a frozen dataclass from an
+  event's dict, `encode_payload(obj)` turns it back. Fields the class does not name are
+  ignored; a missing or wrong one raises `PayloadMismatchError`, naming the field only.
 
 # Demonstrated by
 

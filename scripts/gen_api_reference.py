@@ -303,6 +303,9 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "UpcasterConflictError",
         "MissingReaderError",
         "UndecodableEventError",
+        "PayloadMismatchError",
+        "decode_payload",
+        "encode_payload",
         "MergeKeyError",
     ),
 }
