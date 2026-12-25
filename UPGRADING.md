@@ -26,6 +26,20 @@ result as `AppendResult(message=stored[-1] if stored else None, messages=tuple(s
 ...)`; [Write your own store](docs/write-your-own-store.md) shows it. Nothing else
 changes for such a store, and nothing changes for a caller of the three built-in ones.
 
+## A type checker may report calls it used to let through
+
+Several public signatures accepted or returned anything and now name a type. Nothing changes at runtime,
+so there is nothing to do unless you run mypy or pyright over code that calls these:
+
+- `append_if_changed` takes a `WritableStore`, and `materialize_history` a
+  `ReadableStore`. A test double with only `append` still works but needs a cast.
+- `fold_events` and `materialize_history` take an `Executor` or `None`, and an
+  executor's `apply` must accept any iterable of effects, not only a list.
+- A store's `run_sync` returns what the call returns, and checks its arguments.
+- `create` on the store protocols returns `object`. If you used its result, annotate
+  the concrete store, or call `get(path)`, which `StreamServerStore` has.
+- `create_app` and `get_asgi_app` return an ASGI application type.
+
 ---
 
 # 0.16.0

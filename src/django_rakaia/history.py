@@ -11,23 +11,25 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from rakaia.effects import Effect
+from rakaia.effects import Effect, Executor
 from rakaia.history import history_effects
+from rakaia.protocols import ReadableStore
+from rakaia.types import StreamMessage
 
 from .effect_executor import DjangoExecutor
 
 
 def materialize_history(
-    store: Any,
+    store: ReadableStore,
     path: str,
     model_label: str,
     *,
     subject_of: Callable[[dict[str, Any]], Any],
-    defaults_of: Callable[[Any, dict[str, Any]], dict[str, Any]],
+    defaults_of: Callable[[StreamMessage, dict[str, Any]], dict[str, Any]],
     subject_field: str = "subject",
     version_field: str = "version",
-    version_of: Callable[[Any], Any] | None = None,
-    executor: Any | None = None,
+    version_of: Callable[[StreamMessage], Any] | None = None,
+    executor: Executor | None = None,
 ) -> list[Effect]:
     """Read `path` and materialise its `/history` audit rows into `model_label`.
 

@@ -44,6 +44,14 @@ runnable demo for each.
 - **`DjangoStreamStore.using`** names the database alias the store writes to, so a
   caller can project in the same transaction as an append.
 
+### Changed
+
+- **More of the public interface has real types.** `create_app` and `get_asgi_app` return
+  an ASGI application type, a store's `run_sync` returns what the call it was given
+  returns, and `append_if_changed`, `fold_events` and `materialize_history` name the
+  store and executor they take instead of accepting anything. Nothing changes at
+  runtime; a type checker may now report a wrong argument it used to let through.
+
 ### Fixed
 
 - **The admin sidebar says "Stream entries", not "Stream entrys".** Migration

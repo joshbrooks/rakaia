@@ -20,7 +20,7 @@ may hold outcomes somewhere other than its events.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any, Protocol, runtime_checkable
 
 from .outcomes import Outcome
@@ -72,7 +72,8 @@ class WritableStore(ReadableStore, Protocol):
     See ADR 0002.
 
     `append` and `append_many` return `AppendResult`, and every store in this
-    package does. `create` is left `Any`. The read-back behaviour is exercised
+    package does. `create` returns whatever the store has to hand, which differs
+    between stores, so it is typed `object`. The read-back behaviour is exercised
     by the shared conformance suite (`rakaia/testing/store_contract.py`).
     """
 
@@ -80,7 +81,7 @@ class WritableStore(ReadableStore, Protocol):
         """Whether a stream exists at `path`."""
         ...
 
-    def create(self, path: str) -> Any:
+    def create(self, path: str) -> object:
         """Idempotently create the stream at `path`. `append` requires it to exist.
 
         Only idempotent creation by `path` is part of the contract. Concrete
@@ -149,7 +150,9 @@ class StreamServerStore(WritableStore, Protocol):
     `rakaia/testing/server_store_contract.py`.
     """
 
-    async def run_sync(self, fn: Any, *args: Any, **kwargs: Any) -> Any:
+    async def run_sync[**P, T](
+        self, fn: Callable[P, T], *args: P.args, **kwargs: P.kwargs
+    ) -> T:
         """Run one of this store's synchronous calls from async code.
 
         A protocol server is an async application, but most of this surface is
@@ -172,7 +175,7 @@ class StreamServerStore(WritableStore, Protocol):
         expires_at: str | None = None,
         initial_data: bytes | None = None,
         closed: bool = False,
-    ) -> Any:
+    ) -> object:
         """Idempotently create the stream at `path`, with protocol options.
 
         Widens `WritableStore.create` — which deliberately declares only

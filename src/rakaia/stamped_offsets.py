@@ -120,7 +120,9 @@ class StampedOffsetStore:
 
     # -- the store ------------------------------------------------------------
 
-    async def run_sync(self, fn: Any, *args: Any, **kwargs: Any) -> Any:
+    async def run_sync[**P, T](
+        self, fn: Callable[P, T], *args: P.args, **kwargs: P.kwargs
+    ) -> T:
         return await self.store.run_sync(fn, *args, **kwargs)
 
     def new_messages_event(self, path: str) -> asyncio.Event | None:

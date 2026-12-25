@@ -11,9 +11,8 @@ import asyncio
 import logging
 import time
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import replace
-from typing import Any
 
 from . import stream_rules
 from .append_decision import (
@@ -180,7 +179,9 @@ class StreamStore:
         self._streams[path] = stream
         return stream
 
-    async def run_sync(self, fn: Any, *args: Any, **kwargs: Any) -> Any:
+    async def run_sync[**P, T](
+        self, fn: Callable[P, T], *args: P.args, **kwargs: P.kwargs
+    ) -> T:
         """Run a synchronous store call for an async server.
 
         In-memory work is immediate, so this calls straight through — no thread

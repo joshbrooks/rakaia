@@ -7,13 +7,22 @@ the Durable Streams HTTP handler to work as a plain ASGI application.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from typing import Any
 from urllib.parse import parse_qs
 
 # ASGI type aliases
-Scope = dict[str, Any]
-Receive = Any  # Callable that returns ASGI events
-Send = Any  # Callable that accepts ASGI events
+#
+# ASGI libraries type a scope and its events differently: plain dicts, mutable
+# mappings, or one `TypedDict` per event. These accept all of them, which is why
+# `Send` takes `Any` and the rest say `Mapping`; `tests/typing/server_apps.py`
+# holds them to it.
+Scope = Mapping[str, Any]
+Message = Mapping[str, Any]
+Receive = Callable[[], Awaitable[Message]]
+Send = Callable[[Any], Awaitable[None]]
+ASGIApp = Callable[[Scope, Receive, Send], Coroutine[Any, Any, None]]
+"""A plain ASGI application: what `create_app` returns."""
 
 
 class BodyTooLarge(Exception):
@@ -31,7 +40,7 @@ def limit_body(receive: Receive, max_bytes: int | None) -> Receive:
         return receive
     seen = 0
 
-    async def limited() -> Any:
+    async def limited() -> Message:
         nonlocal seen
         message = await receive()
         seen += len(message.get("body", b""))

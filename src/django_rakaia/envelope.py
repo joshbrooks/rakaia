@@ -32,6 +32,7 @@ from typing import Any
 from django.core.serializers.json import DjangoJSONEncoder
 
 from rakaia import AppendOptions, AppendResult
+from rakaia.effects import Executor
 from rakaia.protocols import ProjectionReader, WritableStore
 from rakaia.registry import HandlerRegistry
 from rakaia.replaying import replay_messages
@@ -120,7 +121,7 @@ def fold_events(
     registry: HandlerRegistry,
     *,
     reader: ProjectionReader | None = None,
-    executor: Any = None,
+    executor: Executor | None = None,
     label: str = "import",
     scratch_path: str = SCRATCH_PATH,
     start_seq: int,
