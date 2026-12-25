@@ -148,7 +148,7 @@ def test_an_old_format_record_is_re_recorded_not_used_as_the_reference(monkeypat
         m.setattr(
             registry_module,
             "fingerprint_handler",
-            lambda _fn: Fingerprint("a" * 64),
+            lambda _fn, _payload_type=None: Fingerprint("a" * 64),
         )
         HandlerRegistry(store=store).register("h", "s", uses_constant, 0)
 

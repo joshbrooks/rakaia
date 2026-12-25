@@ -19,7 +19,7 @@ import inspect
 import warnings
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
-from typing import Any, ClassVar, TypeVar
+from typing import Any, ClassVar, Concatenate, Protocol, TypeVar, overload
 
 from .declared_tables import canonical_tables
 
@@ -29,6 +29,7 @@ from .drift import DriftLedger
 from .drift import HandlerDriftError as HandlerDriftError
 from .effects import HandlerResult
 from .errors import RakaiaError
+from .payloads import check_payload_type
 from .protocols import WritableStore
 from .registration_log import RegistrationLog
 from .source_hash import (
@@ -183,7 +184,9 @@ def _warn_once(fn: Callable[..., Any], message: str) -> None:
     )
 
 
-def _fingerprint(fn: Callable[..., Any], what: str) -> str:
+def _fingerprint(
+    fn: Callable[..., Any], what: str, payload_type: type | None = None
+) -> str:
     """The fingerprint to record for `fn`, complaining if it cannot be complete.
 
     An impure function is one whose helpers or constants cannot be hashed, so an
@@ -191,7 +194,7 @@ def _fingerprint(fn: Callable[..., Any], what: str) -> str:
     under `RAKAIA_STRICT_HANDLER_FINGERPRINTS`; a later release will make the
     error the default.
     """
-    result = fingerprint_handler(fn)
+    result = fingerprint_handler(fn, payload_type)
     if result.impure:
         listing = "; ".join(result.impure)
         name = getattr(unwrap_handler(fn), "__qualname__", repr(fn))
@@ -402,6 +405,10 @@ class HandlerVersion(_MetaStreamRecord):
     None = not declared, so replay does not check writes. Not persisted and not
     part of the identity."""
 
+    payload_type: type | None = None
+    """The frozen dataclass the handler is given in place of the event's dict. None =
+    the dict. Not persisted; `source_hash` covers its definition."""
+
     @property
     def hash_to_check(self) -> str:
         """What a replay compares the live function against."""
@@ -580,6 +587,7 @@ class HandlerRegistry(_LogBackedRegistry):
         stage: int = 0,
         reads: str | Iterable[str] | None = None,
         writes: str | Iterable[str] | None = None,
+        payload_type: type | None = None,
     ) -> HandlerVersion:
         """
         Register a handler version. Raises HandlerOverlapError on overlap.
@@ -605,7 +613,16 @@ class HandlerRegistry(_LogBackedRegistry):
         They are not part of the identity, so registering the same handler
         again with different tables raises rather than silently keeping the
         first set.
+
+        `payload_type` is a frozen dataclass: the handler is called with an instance of
+        it, built from the event after upcasting (see `decode_payload`), and an event
+        that does not fit raises `PayloadMismatchError`. The conversion runs before the
+        handler does, so on a stream of mixed events route with `match_field` rather
+        than with an ``if`` in the body. A class that cannot be a payload raises
+        `TypeError` here.
         """
+        if payload_type is not None:
+            check_payload_type(payload_type)
         event_match = _canonical_event_match(event_match)
         if effective_from < 0:
             raise ValueError(
@@ -626,12 +643,13 @@ class HandlerRegistry(_LogBackedRegistry):
             effective_to=effective_to,
             fn=fn,
             dotted_path=_dotted_path(fn, persisted=self._store is not None),
-            source_hash=_fingerprint(fn, f"handler {name!r}"),
+            source_hash=_fingerprint(fn, f"handler {name!r}", payload_type),
             registered_in=_registration_site(),
             match_field=match_field,
             stage=stage,
             reads=canonical_tables(reads, "reads"),
             writes=canonical_tables(writes, "writes"),
+            payload_type=payload_type,
         )
         version = replace(version, reference_hash=self._first_recorded_hash(version))
 
@@ -1168,6 +1186,16 @@ _HandlerT = TypeVar("_HandlerT", bound=Callable[..., HandlerResult])
 _UpcasterT = TypeVar("_UpcasterT", bound=Callable[[dict[str, Any]], dict[str, Any]])
 
 
+class _PayloadDecorator[P](Protocol):
+    """What the decorators return for a `payload_type`: it accepts a function whose
+    first parameter takes that class."""
+
+    def __call__[**Rest, R: HandlerResult](
+        self, fn: Callable[Concatenate[P, Rest], R], /
+    ) -> Callable[Concatenate[P, Rest], R]: ...
+
+
+@overload
 def register_handler(
     name: str,
     event_match: str | Iterable[str],
@@ -1179,7 +1207,35 @@ def register_handler(
     registry: HandlerRegistry | None = None,
     reads: str | Iterable[str] | None = None,
     writes: str | Iterable[str] | None = None,
-) -> Callable[[_HandlerT], _HandlerT]:
+    payload_type: None = None,
+) -> Callable[[_HandlerT], _HandlerT]: ...
+@overload
+def register_handler[P](
+    name: str,
+    event_match: str | Iterable[str],
+    effective_from: int,
+    effective_to: int | None = None,
+    *,
+    match_field: str | None = None,
+    stage: int = 0,
+    registry: HandlerRegistry | None = None,
+    reads: str | Iterable[str] | None = None,
+    writes: str | Iterable[str] | None = None,
+    payload_type: type[P],
+) -> _PayloadDecorator[P]: ...
+def register_handler(
+    name: str,
+    event_match: str | Iterable[str],
+    effective_from: int,
+    effective_to: int | None = None,
+    *,
+    match_field: str | None = None,
+    stage: int = 0,
+    registry: HandlerRegistry | None = None,
+    reads: str | Iterable[str] | None = None,
+    writes: str | Iterable[str] | None = None,
+    payload_type: type | None = None,
+) -> Callable[[Any], Any]:
     """
     Decorator that registers a handler version with the default registry.
 
@@ -1191,6 +1247,8 @@ def register_handler(
     stage > 0 handlers are called `fn(event, reader)`.
     Pass `reads` / `writes` to name the tables or columns it touches (see
     `HandlerRegistry.register`).
+    Pass a frozen dataclass as `payload_type` to be given an instance of it instead of
+    the dict (see `HandlerRegistry.register`).
 
     Example:
         @register_handler(
@@ -1228,12 +1286,14 @@ def register_handler(
             stage=stage,
             reads=reads,
             writes=writes,
+            payload_type=payload_type,
         )
         return fn
 
     return decorator
 
 
+@overload
 def register_simple(
     name: str,
     event_match: str | Iterable[str],
@@ -1243,15 +1303,39 @@ def register_simple(
     registry: HandlerRegistry | None = None,
     reads: str | Iterable[str] | None = None,
     writes: str | Iterable[str] | None = None,
-) -> Callable[[_HandlerT], _HandlerT]:
+    payload_type: None = None,
+) -> Callable[[_HandlerT], _HandlerT]: ...
+@overload
+def register_simple[P](
+    name: str,
+    event_match: str | Iterable[str],
+    *,
+    match_field: str | None = None,
+    stage: int = 0,
+    registry: HandlerRegistry | None = None,
+    reads: str | Iterable[str] | None = None,
+    writes: str | Iterable[str] | None = None,
+    payload_type: type[P],
+) -> _PayloadDecorator[P]: ...
+def register_simple(
+    name: str,
+    event_match: str | Iterable[str],
+    *,
+    match_field: str | None = None,
+    stage: int = 0,
+    registry: HandlerRegistry | None = None,
+    reads: str | Iterable[str] | None = None,
+    writes: str | Iterable[str] | None = None,
+    payload_type: type | None = None,
+) -> Callable[[Any], Any]:
     """Register an always-on handler — the common "just project" case.
 
     Shorthand for ``register_handler(name, event_match, effective_from=0,
     effective_to=None, ...)``: one open-ended version covering every sequence,
     with no seq-range ceremony. Reach for `register_handler` only when you
     actually need version brackets (a handler whose body changes at a known
-    sequence). `match_field`, `stage`, `reads` and `writes` pass straight
-    through.
+    sequence). `match_field`, `stage`, `reads`, `writes` and
+    `payload_type` pass straight through.
 
     Example:
         @register_simple("project_registry", "TF_6_1_1", match_field="form_type")
@@ -1268,6 +1352,7 @@ def register_simple(
         registry=registry,
         reads=reads,
         writes=writes,
+        payload_type=payload_type,
     )
 
 

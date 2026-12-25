@@ -99,6 +99,49 @@ def check_payload_type(payload_type: type) -> None:
     _check_dataclass(payload_type, _name(payload_type), set())
 
 
+def payload_classes(payload_type: type) -> list[type]:
+    """Every dataclass and enum a payload is made of, itself first."""
+    found: list[type] = []
+
+    def visit(hint: Any) -> None:
+        if isinstance(hint, type) and hint not in _SCALARS and hint not in found:
+            if issubclass(hint, Enum):
+                found.append(hint)
+            elif dataclasses.is_dataclass(hint):
+                found.append(hint)
+                for _name, inner, _required in _fields(hint):
+                    visit(inner)
+        for arg in typing.get_args(hint):
+            visit(arg)
+
+    visit(payload_type)
+    return found
+
+
+def payload_shape(cls: type) -> list[str]:
+    """What a value of `cls` is read as, one line per field or enum member.
+
+    Field types are the ones in force rather than the ones written: with
+    ``Money = Decimal`` and ``total: Money``, an edit to ``Money`` changes what a
+    handler is given and leaves the text of the class alone.
+    """
+    if issubclass(cls, Enum):
+        return [f"{name}={m.value!r}" for name, m in cls.__members__.items()]
+    return [f"{name}: {_type_text(hint)}" for name, hint, _required in _fields(cls)]
+
+
+def _type_text(hint: Any) -> str:
+    # Written out because the repr of a union differs between Python versions.
+    inner = _optional(hint)
+    if inner is not None:
+        return f"{_type_text(inner)} | None"
+    args = typing.get_args(hint)
+    if args:
+        inside = ", ".join("..." if a is Ellipsis else _type_text(a) for a in args)
+        return f"{_name(typing.get_origin(hint))}[{inside}]"
+    return _name(hint)
+
+
 def _public_error(payload_type: type, exc: _Mismatch) -> PayloadMismatchError:
     path = payload_type.__qualname__ + "".join(reversed(exc.steps))
     return PayloadMismatchError(path, exc.expected)
@@ -182,7 +225,7 @@ def _optional(hint: Any) -> Any:
 
 
 def _name(hint: Any) -> str:
-    return hint.__qualname__ if type(hint) is type else str(hint)
+    return hint.__qualname__ if isinstance(hint, type) else str(hint)
 
 
 # -- reading ------------------------------------------------------------------

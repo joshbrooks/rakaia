@@ -100,9 +100,9 @@ def test_a_handler_source_is_hashed_once_per_replay(monkeypatch) -> None:
     calls: list[object] = []
     original = drift_module.hash_function_source
 
-    def counting(fn: object) -> str:
+    def counting(fn: object, payload_type: type | None = None) -> str:
         calls.append(fn)
-        return original(fn)
+        return original(fn, payload_type)
 
     # The memo lives on the replay's `DriftLedger` (#187), so the hashing this
     # counts is the hashing that module does.

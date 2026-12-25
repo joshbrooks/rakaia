@@ -47,6 +47,12 @@ runnable demo for each.
   event's dict and `encode_payload` turns it back, using only the standard library. A
   value that does not fit raises `PayloadMismatchError`, which names the field and never
   the value; its reason code is `payload_mismatch`. See ADR 0011.
+- **A handler can declare the class it is given.** Pass a frozen dataclass as
+  `payload_type=` to `register_handler`, `register_simple` or `HandlerRegistry.register`
+  and the handler receives an instance instead of a dict. With the two decorators, a type
+  checker checks that the function takes that class. An event that does not fit fails like
+  any other handler error. An edit to the class, or to a class or enum inside it, is
+  reported as drift. Handlers that take a dict keep their fingerprints.
 
 ### Changed
 

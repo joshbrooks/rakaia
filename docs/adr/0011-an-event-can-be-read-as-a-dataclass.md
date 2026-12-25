@@ -1,7 +1,7 @@
 # ADR 0011 — An event can be read as a dataclass
 
 - **Status:** Accepted (Josh, 2026-12-26: opt-in, standard library only, extra fields
-  ignored). The conversion is built; declaring a class on a handler follows.
+  ignored). The conversion and `payload_type=` on handlers are built.
 - **Date:** 2026-12-26
 - **Deciders:** rakaia maintainers
 - **Related:** [ADR 0002](./0002-framework-vs-protocol-server-boundary.md) (the core has
@@ -42,7 +42,18 @@ number, and a `float` may be a whole number.
 is `payload_mismatch`. Events carry personal data, and an error ends up in logs.
 
 **7. It is not a new kind of registration.** ADR 0004's kinds of handler stay as they are;
-this changes what a handler is given, not when it runs or in what order.
+this changes what a handler is given, not when it runs or in what order. A handler names
+its class with `payload_type=`. Upcasting and routing happen first, on the dict, so two
+versions of a handler can declare different classes, and the class describes the newest
+shape of the event.
+
+**8. An edit to the class is drift.** The handler's body need never name the class, so
+without this a renamed field would go unnoticed. The fingerprint of a handler with a
+`payload_type` covers, for the class and every dataclass and enum inside it: the source,
+the parents, the type each field resolves to, the value of each enum member, plain
+defaults, and what `__post_init__` calls. It does not follow what other methods and
+properties call, or a constant held in a class attribute that is not a field, and an installed package's class counts by name only, as elsewhere in
+drift detection. A default that is itself an object warns at registration.
 
 ## Alternatives considered
 
@@ -55,6 +66,8 @@ this changes what a handler is given, not when it runs or in what order.
 
 ## Consequences
 
+- The conversion runs before the handler does. A handler that skips events with an `if`
+  in its body cannot declare a class on a stream of mixed events; route with `match_field`.
 - A timezone is kept as its offset, so a `ZoneInfo` name does not survive a round trip.
   In the hour a clock changes, Python calls the two times unequal though they are the same
   instant.

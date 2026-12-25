@@ -331,9 +331,9 @@ class TestTheDriftOptionCannotBeHalfPassed:
         hashed: list[object] = []
         original = drift_module.hash_function_source
 
-        def counting(fn: object) -> str:
+        def counting(fn: object, payload_type: type | None = None) -> str:
             hashed.append(fn)
-            return original(fn)
+            return original(fn, payload_type)
 
         monkeypatch.setattr(drift_module, "hash_function_source", counting)
 
