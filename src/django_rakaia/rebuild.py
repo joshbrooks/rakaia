@@ -40,8 +40,9 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
+from rakaia.drift import OnDriftPolicy
 from rakaia.effects import Executor
 from rakaia.executors import RecordingExecutor
 from rakaia.replaying import replay
@@ -65,7 +66,6 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 
     from rakaia.protocols import ReadableStore
     from rakaia.registry import HandlerRegistry, UpcasterRegistry
-    from rakaia.replaying import OnDriftPolicy
 
 __all__ = [
     "GuardNotArmed",
@@ -167,7 +167,7 @@ def rebuild_and_verify(
     upcaster_registry: UpcasterRegistry | None = None,
     normalizers: Sequence[Normalizer] | None = None,
     event_match: str | None = None,
-    on_drift: OnDriftPolicy = "warn",
+    on_drift: OnDriftPolicy | Literal["warn", "raise"] = OnDriftPolicy.WARN,
 ) -> DiffReport:
     """Rebuild ``stream_path`` into ``into`` under both guards and diff the result
     against the live rows.

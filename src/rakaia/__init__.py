@@ -110,7 +110,13 @@ if TYPE_CHECKING:
     from .jsonl_store import JsonlStreamStore, SegmentSizeMismatch
     from .migrate import Migration, migrate_all, migrate_stream
     from .offsets import ForeignOffset
-    from .order_check import OrderFinding, OrderReport, PipelineStep, check_order
+    from .order_check import (
+        FindingKind,
+        OrderFinding,
+        OrderReport,
+        PipelineStep,
+        check_order,
+    )
     from .outcomes import (
         InMemoryOutcomeStore,
         Outcome,
@@ -388,6 +394,7 @@ _EXPORTS: dict[str, str] = {
     "check_order": "rakaia.order_check",
     "OrderReport": "rakaia.order_check",
     "OrderFinding": "rakaia.order_check",
+    "FindingKind": "rakaia.order_check",
     # Subscriber cursors
     "poll": "rakaia.subscription",
     "Poll": "rakaia.subscription",
@@ -492,6 +499,7 @@ __all__ = [
     "ExpectedCountMismatch",
     "ExpiryNotAllowed",
     "ExternalEffect",
+    "FindingKind",
     "ForeignOffset",
     "HANDLERS_META_STREAM",
     "HandlerDriftError",

@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from typing import Literal, Protocol, runtime_checkable
 
 from .outcomes import Outcome
 from .protocols import CursorStore, OutcomeStore
@@ -148,7 +148,7 @@ class Consumer:
         self,
         apply: Callable[[StreamMessage], Iterable[Outcome] | None],
         *,
-        on_error: OnErrorPolicy,
+        on_error: OnErrorPolicy | Literal["skip", "halt"],
     ) -> Consumed:
         """Load the cursor, run one pass of `consume`, and report what it did.
 

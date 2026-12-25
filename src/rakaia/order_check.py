@@ -19,16 +19,23 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from .declared_tables import canonical_tables
 
 if TYPE_CHECKING:
     from .registry import HandlerRegistry, HandlerVersion
 
-FindingKind = Literal[
-    "stale_read", "unnamed_overwrite", "shared_writer", "outside_input", "undeclared"
-]
+
+class FindingKind(StrEnum):
+    """What `check_order` found; `check_order` says what each one means."""
+
+    STALE_READ = "stale_read"
+    UNNAMED_OVERWRITE = "unnamed_overwrite"
+    SHARED_WRITER = "shared_writer"
+    OUTSIDE_INPUT = "outside_input"
+    UNDECLARED = "undeclared"
 
 
 def _table(unit: str) -> str:
@@ -210,13 +217,13 @@ class OrderFinding:
 
     def __str__(self) -> str:
         others = ", ".join(self.others)
-        if self.kind == "stale_read":
+        if self.kind == FindingKind.STALE_READ:
             return f"{self.step} reads {self.unit}, which later step(s) {others} still change"
-        if self.kind == "unnamed_overwrite":
+        if self.kind == FindingKind.UNNAMED_OVERWRITE:
             return f"{self.step} overwrites {self.unit} from {others}, which it does not name in may_overwrite"
-        if self.kind == "shared_writer":
+        if self.kind == FindingKind.SHARED_WRITER:
             return f"rows of {self.unit} are created or removed by more than one function: {others}"
-        if self.kind == "outside_input":
+        if self.kind == FindingKind.OUTSIDE_INPUT:
             return f"{self.step} reads {self.unit}, which no step fills"
         return f"{self.step} is unknown: {others or 'it does not declare its reads and writes'}"
 
@@ -234,23 +241,23 @@ class OrderReport:
 
     @property
     def stale_reads(self) -> tuple[OrderFinding, ...]:
-        return self._of("stale_read")
+        return self._of(FindingKind.STALE_READ)
 
     @property
     def unnamed_overwrites(self) -> tuple[OrderFinding, ...]:
-        return self._of("unnamed_overwrite")
+        return self._of(FindingKind.UNNAMED_OVERWRITE)
 
     @property
     def shared_writers(self) -> tuple[OrderFinding, ...]:
-        return self._of("shared_writer")
+        return self._of(FindingKind.SHARED_WRITER)
 
     @property
     def outside_inputs(self) -> tuple[OrderFinding, ...]:
-        return self._of("outside_input")
+        return self._of(FindingKind.OUTSIDE_INPUT)
 
     @property
     def undeclared(self) -> tuple[OrderFinding, ...]:
-        return self._of("undeclared")
+        return self._of(FindingKind.UNDECLARED)
 
     @property
     def ok(self) -> bool:
@@ -289,7 +296,9 @@ def check_order(steps: Sequence[PipelineStep]) -> OrderReport:
     findings: list[OrderFinding] = []
     for i, step in enumerate(steps):
         if not step.known:
-            findings.append(OrderFinding("undeclared", step.name, "", step.undeclared))
+            findings.append(
+                OrderFinding(FindingKind.UNDECLARED, step.name, "", step.undeclared)
+            )
         for unit in sorted(step.reads or ()):
             later = tuple(
                 s.name
@@ -301,9 +310,13 @@ def check_order(steps: Sequence[PipelineStep]) -> OrderReport:
                 _fills(w, unit) for s in steps[: i + 1] for w in s.writes or ()
             )
             if later:
-                findings.append(OrderFinding("stale_read", step.name, unit, later))
+                findings.append(
+                    OrderFinding(FindingKind.STALE_READ, step.name, unit, later)
+                )
             elif not filled:
-                findings.append(OrderFinding("outside_input", step.name, unit))
+                findings.append(
+                    OrderFinding(FindingKind.OUTSIDE_INPUT, step.name, unit)
+                )
 
     last: dict[str, str] = {}
     for step in steps:
@@ -321,7 +334,9 @@ def check_order(steps: Sequence[PipelineStep]) -> OrderReport:
                     and previous not in step.may_overwrite
                 ):
                     findings.append(
-                        OrderFinding("unnamed_overwrite", step.name, gone, (previous,))
+                        OrderFinding(
+                            FindingKind.UNNAMED_OVERWRITE, step.name, gone, (previous,)
+                        )
                     )
                 if gone == unit:
                     last[gone] = step.name
@@ -335,7 +350,7 @@ def check_order(steps: Sequence[PipelineStep]) -> OrderReport:
         for unit, functions in step.writers.items():
             owners.setdefault(unit, set()).update(functions)
     findings.extend(
-        OrderFinding("shared_writer", "", unit, tuple(sorted(functions)))
+        OrderFinding(FindingKind.SHARED_WRITER, "", unit, tuple(sorted(functions)))
         for unit, functions in sorted(owners.items())
         if len(functions) > 1
     )

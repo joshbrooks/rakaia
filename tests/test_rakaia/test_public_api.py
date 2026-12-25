@@ -132,6 +132,7 @@ RAKAIA_PUBLIC = {
     "check_order",
     "OrderReport",
     "OrderFinding",
+    "FindingKind",
     "HandlerDriftError",
     "HandlerGapError",
     "HandlerOverlapError",

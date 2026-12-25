@@ -46,6 +46,10 @@ runnable demo for each.
 
 ### Changed
 
+- **Fixed choices are enums.** `PollStatus`, `OnErrorPolicy`, `OnDriftPolicy` and
+  `UpsertOutcome` are now `StrEnum`s, and `FindingKind`, the kind of an `OrderFinding`,
+  is exported. Each member compares, prints and serialises as its plain text, and the
+  text is still accepted for `on_error` and `on_drift`.
 - **A type checker now catches a handler that returns the wrong thing.** `register_handler`,
   `register_simple` and `register_reducer` accept a function returning a `HandlerResult`:
   one effect, any iterable of them, or `None`. A decorated function, an upcaster
@@ -59,6 +63,10 @@ runnable demo for each.
 
 ### Fixed
 
+- **A misspelt `on_error` or `on_drift` is refused.** `on_error="hault"` used to act as
+  `"skip"`, passing over the failed event for good, and an unknown `on_drift` as
+  `"warn"`. Both now raise `ValueError` before an event is applied. An executor reporting
+  an unknown upsert outcome is refused too, instead of being counted as a write.
 - **The admin sidebar says "Stream entries", not "Stream entrys".** Migration
   `0015_stream_entry_plural` records the new label; it changes no table, so
   `manage.py migrate` runs it as a no-op.

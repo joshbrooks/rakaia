@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import Literal
 
 from django.db import (
     DEFAULT_DB_ALIAS,
@@ -161,7 +162,7 @@ class DjangoConsumer(Consumer):
         self,
         apply: Callable[[StreamMessage], Iterable[Outcome] | None],
         *,
-        on_error: OnErrorPolicy,
+        on_error: OnErrorPolicy | Literal["skip", "halt"],
     ) -> Consumed:
         for alias in self._aliases():
             if connections[alias].in_atomic_block:

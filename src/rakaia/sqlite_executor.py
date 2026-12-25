@@ -224,7 +224,7 @@ class SqliteExecutor:
             row = existing[0]
             row.update(eff.defaults or {})
             self._store(label, row)
-            outcome: UpsertOutcome = "written"
+            outcome = UpsertOutcome.WRITTEN
         else:
             fields = {k: v for k, v in eff.lookup.items() if "__" not in k}
             fields.update(eff.defaults or {})
@@ -234,7 +234,7 @@ class SqliteExecutor:
                 (named_pk, json.dumps(fields)),
             )
             row = {**fields, "pk": cursor.lastrowid}
-            outcome = "created"
+            outcome = UpsertOutcome.CREATED
         return (
             outcome,
             lambda field: row["pk"] if field in ("pk", "id") else row.get(field),

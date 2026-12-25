@@ -36,6 +36,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Literal
 
 from .errors import EXCEPTION_TYPE_KEY, UNHANDLED, RakaiaError
@@ -46,22 +47,33 @@ from .types import StreamMessage
 
 _log = logging.getLogger("rakaia.subscription")
 
-PollStatus = Literal["fresh", "advanced", "caught_up", "rewound", "replaced", "absent"]
-"""Outcome of a `poll`:
 
-* ``fresh`` — first poll (no prior cursor); every message returned.
-* ``advanced`` — new messages since the cursor; the delta returned.
-* ``caught_up`` — no messages live above the cursor; nothing new. Covers both
-  a cursor at the head and a cursor below a head that only reflects a persisted
-  high-water (a stream recreated but not yet re-appended, #34).
-* ``rewound`` — cursor sorts past the head (log truncated/rebuilt); re-read from
-  the start. The consumer should reset any derived state before applying.
-* ``replaced`` — the stream is not the one the cursor was saved against: it was
-  deleted and recreated, or expired and recreated, since. Nothing returned; its
-  offsets may sort past the cursor and so look like an ordinary advance, which
-  is exactly why the stream's own ``get_generation`` stamp is compared (#350).
-* ``absent`` — the stream does not exist; nothing returned.
-"""
+class PollStatus(StrEnum):
+    """Outcome of a `poll`:
+
+    * ``fresh`` — first poll (no prior cursor); every message returned.
+    * ``advanced`` — new messages since the cursor; the delta returned.
+    * ``caught_up`` — no messages live above the cursor; nothing new. Covers both
+      a cursor at the head and a cursor below a head that only reflects a persisted
+      high-water (a stream recreated but not yet re-appended, #34).
+    * ``rewound`` — cursor sorts past the head (log truncated/rebuilt); re-read from
+      the start. The consumer should reset any derived state before applying.
+    * ``replaced`` — the stream is not the one the cursor was saved against: it was
+      deleted and recreated, or expired and recreated, since. Nothing returned; its
+      offsets may sort past the cursor and so look like an ordinary advance, which
+      is exactly why the stream's own ``get_generation`` stamp is compared (#350).
+    * ``absent`` — the stream does not exist; nothing returned.
+
+    Each compares equal to its plain text, so ``status == "rewound"`` works.
+    """
+
+    FRESH = "fresh"
+    ADVANCED = "advanced"
+    CAUGHT_UP = "caught_up"
+    REWOUND = "rewound"
+    REPLACED = "replaced"
+    ABSENT = "absent"
+
 
 # CursorStore lives in rakaia.protocols alongside the other store-facing seams.
 
@@ -87,12 +99,12 @@ class Poll:
     @property
     def rewound(self) -> bool:
         """The log was rebuilt beneath the cursor; reset before applying."""
-        return self.status == "rewound"
+        return self.status == PollStatus.REWOUND
 
     @property
     def caught_up(self) -> bool:
         """No new messages since the cursor."""
-        return self.status == "caught_up"
+        return self.status == PollStatus.CAUGHT_UP
 
 
 def poll(
@@ -123,18 +135,20 @@ def poll(
     """
     head = store.get_current_offset(path)
     if head is None:
-        return Poll(messages=[], cursor=None, status="absent")
+        return Poll(messages=[], cursor=None, status=PollStatus.ABSENT)
 
     current = generation_of(store, path)
     if generation is not None and current is not None and current != generation:
-        return Poll(messages=[], cursor=cursor, status="replaced", generation=current)
+        return Poll(
+            messages=[], cursor=cursor, status=PollStatus.REPLACED, generation=current
+        )
 
     if cursor is None:
         messages, _ = store.read(path)
         return Poll(
             messages=messages,
             cursor=_tail(messages, head),
-            status="fresh",
+            status=PollStatus.FRESH,
             generation=current,
         )
 
@@ -145,12 +159,14 @@ def poll(
         return Poll(
             messages=messages,
             cursor=_tail(messages, head),
-            status="rewound",
+            status=PollStatus.REWOUND,
             generation=current,
         )
 
     if cursor == head:
-        return Poll(messages=[], cursor=cursor, status="caught_up", generation=current)
+        return Poll(
+            messages=[], cursor=cursor, status=PollStatus.CAUGHT_UP, generation=current
+        )
 
     messages, _ = store.read(path, cursor)
     if not messages:
@@ -159,11 +175,13 @@ def poll(
         # re-appended (globally-monotonic offsets, #34). There is no delta to
         # apply, so this is `caught_up` — not an `advanced` with an empty delta,
         # which would falsely signal new content to a status-branching consumer.
-        return Poll(messages=[], cursor=cursor, status="caught_up", generation=current)
+        return Poll(
+            messages=[], cursor=cursor, status=PollStatus.CAUGHT_UP, generation=current
+        )
     return Poll(
         messages=messages,
         cursor=_tail(messages, cursor),
-        status="advanced",
+        status=PollStatus.ADVANCED,
         generation=current,
     )
 
@@ -199,21 +217,26 @@ def _after(a: str, b: str) -> bool:
     return offsets_after(a, b)
 
 
-OnErrorPolicy = Literal["skip", "halt"]
-"""What the consume loop does with an event whose apply raised.
+class OnErrorPolicy(StrEnum):
+    """What the consume loop does with an event whose apply raised.
 
-* ``skip`` — record the outcome, advance past it, keep going. What a continuous
-  consumer wants: one poisoned event must not stop a live stream, and the record
-  is how it is found again.
-* ``halt`` — record the outcome and stop, leaving the cursor *below* the event
-  that failed. What a rebuild wants: a rebuild's whole claim is that the
-  projection it produced is derived from every event, and one silently skipped
-  event makes that claim false while the run still reports success.
+    * ``skip`` — record the outcome, advance past it, keep going. What a continuous
+      consumer wants: one poisoned event must not stop a live stream, and the record
+      is how it is found again.
+    * ``halt`` — record the outcome and stop, leaving the cursor *below* the event
+      that failed. What a rebuild wants: a rebuild's whole claim is that the
+      projection it produced is derived from every event, and one silently skipped
+      event makes that claim false while the run still reports success.
 
-There is no default, for the same reason `on_drift` has none: the two modes have
-opposite invariants, and a shared default is right for one of them and quietly
-wrong for the other (ADR 0007, Decision 5).
-"""
+    There is no default, for the same reason `on_drift` has none: the two modes have
+    opposite invariants, and a shared default is right for one of them and quietly
+    wrong for the other (ADR 0007, Decision 5).
+
+    The plain text is accepted wherever this is, and anything else is refused.
+    """
+
+    SKIP = "skip"
+    HALT = "halt"
 
 
 @dataclass(frozen=True)
@@ -250,7 +273,7 @@ class Consumed:
         (``rewound``) or was deleted and recreated (``replaced``). Nothing was
         applied and the cursor did not move; the consumer's derived state no
         longer matches the log and has to be rebuilt by the operator."""
-        return self.status in ("rewound", "replaced")
+        return self.status in (PollStatus.REWOUND, PollStatus.REPLACED)
 
 
 def consume(
@@ -259,7 +282,7 @@ def consume(
     apply: Callable[[StreamMessage], Iterable[Outcome] | None],
     *,
     consumer: str,
-    on_error: OnErrorPolicy,
+    on_error: OnErrorPolicy | Literal["skip", "halt"],
     cursor: str | None = None,
     commit: Callable[[str], None] | None = None,
     outcomes: OutcomeStore | None = None,
@@ -344,8 +367,10 @@ def consume(
     Returns:
         A `Consumed` describing the pass.
     """
+    # Before anything is read: a misspelt policy would otherwise act as "skip".
+    on_error = OnErrorPolicy(on_error)
     result = poll(store, path, cursor, generation=generation)
-    if result.status in ("rewound", "replaced"):
+    if result.status in (PollStatus.REWOUND, PollStatus.REPLACED):
         # Said out loud as well as returned: nothing in the library runs the
         # consumer, so a caller that ignores the status would stall in silence.
         _log.error(
@@ -353,7 +378,9 @@ def consume(
             "no longer matches the log. Nothing was applied; rebuild it.",
             consumer,
             path,
-            "rewound" if result.status == "rewound" else "deleted and recreated",
+            "rewound"
+            if result.status == PollStatus.REWOUND
+            else "deleted and recreated",
         )
         return Consumed(
             status=result.status,
@@ -364,7 +391,7 @@ def consume(
         )
     transient_types = transient or ()
     current_generation = (
-        generation_of(store, path) if result.status != "absent" else None
+        generation_of(store, path) if result.status != PollStatus.ABSENT else None
     )
     stamp_pending = (
         commit_generation is not None
@@ -444,7 +471,7 @@ def consume(
                     ),
                 )
             )
-            if on_error == "halt":
+            if on_error is OnErrorPolicy.HALT:
                 # The cursor stays where it was, *below* this message, so the
                 # message is still pending. Committing here would convert
                 # "unapplied" into "succeeded" the moment the outcome was read.

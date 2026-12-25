@@ -46,7 +46,8 @@ Imported from `rakaia`:
   saved before it still matches and the consumer carries on.
 * `consume(...) -> Consumed` — the loop. `on_error` is `OnErrorPolicy`
   (`"skip"` for a live consumer, `"halt"` for a rebuild) and has **no default**,
-  deliberately: the two modes have opposite invariants.
+  deliberately: the two modes have opposite invariants. Both it and `PollStatus`
+  are `StrEnum`s that compare equal to their text; a misspelt `on_error` raises.
 * **One worker per `(consumer, stream)`.** `DjangoConsumer.run` holds a
   `select_for_update` lock on the `ConsumerCursor` row for the whole pass (one
   transaction on the cursor's alias over the whole backlog, so a crash loses the pass; each

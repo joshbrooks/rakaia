@@ -12,6 +12,7 @@ here now, and an executor supplies only its four kinds of write.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from enum import StrEnum
 from typing import Any, Literal
 
 from .effects import (
@@ -27,8 +28,14 @@ from .effects import (
     check_disjoint_defaults,
 )
 
-UpsertOutcome = Literal["created", "written", "skipped"]
-"""How an upsert resolved; see `ApplyReport` for what the three mean."""
+
+class UpsertOutcome(StrEnum):
+    """How an upsert resolved; see `ApplyReport` for what the three mean."""
+
+    CREATED = "created"
+    WRITTEN = "written"
+    SKIPPED = "skipped"
+
 
 RowAccessor = Callable[[str], Any]
 """``field -> value`` over the row an upsert landed on, with ``"pk"`` and ``"id"``
@@ -38,7 +45,10 @@ meaning the primary key. It is what a sibling effect's `Ref` reads."""
 def apply_effects(
     effects: Iterable[Effect],
     *,
-    upsert: Callable[[Upsert], tuple[UpsertOutcome, RowAccessor]],
+    upsert: Callable[
+        [Upsert],
+        tuple[UpsertOutcome | Literal["created", "written", "skipped"], RowAccessor],
+    ],
     update_run: Callable[[list[Update]], None],
     delete: Callable[[Delete], None],
     retire: Callable[[Retire], list[dict[str, Any]]],
@@ -76,11 +86,11 @@ def apply_effects(
                 run = []
             if isinstance(eff, Upsert):
                 outcome, row = upsert(resolver.resolve_effect(eff))
-                if outcome == "skipped":
+                if UpsertOutcome(outcome) is UpsertOutcome.SKIPPED:
                     skipped += 1
                 else:
                     written += 1
-                    if outcome == "created":
+                    if outcome == UpsertOutcome.CREATED:
                         created += 1
                 if eff.produces is not None:
                     resolver.record(eff.produces, row)
