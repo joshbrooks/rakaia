@@ -206,7 +206,9 @@ land as strings. No pre-stringifying in the transformer; a `TypeError` at insert
 time would otherwise be raised from inside `post_save` and take down the save
 being audited.
 
-Datetimes are the one lossy case. `DjangoJSONEncoder` truncates — does not round
+Datetimes are the one lossy case, unless you give `append_event` a [frozen
+dataclass](versioned-handlers.md#give-a-handler-a-class-instead-of-a-dict), which keeps
+microseconds and writes `+00:00` rather than `Z`. `DjangoJSONEncoder` truncates — does not round
 — to millisecond precision, and emits no fractional part at all when
 `microsecond` is 0:
 

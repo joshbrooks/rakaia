@@ -1854,6 +1854,51 @@ $ just test-pg tests/test_django_rakaia/test_locking.py -q -k stale_count
 
 ---
 
+## 57. Give a handler a class instead of a dict
+
+**The problem.** A handler reads an event by key: `event["total"]`. Misspell the key, or
+receive a number as text, and you find out while replaying, or from a wrong row. Your
+editor cannot help, because nothing says what the event holds.
+
+**What rakaia does.** Describe the event as a frozen dataclass and name it when you
+register the handler:
+
+```python
+from dataclasses import dataclass
+from decimal import Decimal
+
+from django_rakaia import append_event
+from rakaia import Upsert, register_simple
+
+
+@dataclass(frozen=True)
+class OrderPlaced:
+    order_id: str
+    total: Decimal
+
+
+@register_simple("orders", "orders", payload_type=OrderPlaced)
+def orders(event: OrderPlaced) -> Upsert:
+    return Upsert("shop.Order", {"order_id": event.order_id}, {"total": event.total})
+
+
+append_event(store, "orders", OrderPlaced("A-1", Decimal("9.90")), label="placed")
+```
+
+An event that does not fit stops with an error naming the field and never the value. A
+field the class does not mention is ignored, so a producer can add one. Editing the class
+is reported as drift, like editing the handler. Handlers that take a dict work as before.
+
+**See it.** Two linked tables, rebuilt through handlers written this way:
+
+```console
+$ just cookbook-demo
+```
+
+→ Deep dive: [Give a handler a class instead of a dict](versioned-handlers.md#give-a-handler-a-class-instead-of-a-dict)
+
+---
+
 ## Where to go next
 
 - Want the reference for handlers, upcasters and drift? → [Versioned handlers](versioned-handlers.md)

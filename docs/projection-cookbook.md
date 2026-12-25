@@ -49,35 +49,68 @@ task that needs it.
 
 ```python
 # cookbook/handlers.py
+from dataclasses import dataclass
+
 from rakaia import Upsert, register_handler, register_simple
 
 
-@register_simple(name="project", event_match="PROJECT", match_field="form_type")
-def project(event):
+@dataclass(frozen=True)
+class ProjectForm:
+    code: str
+    name: str
+    form_type: str = "PROJECT"
+
+
+@dataclass(frozen=True)
+class TaskForm:
+    task_id: str
+    title: str
+    project_code: str
+    form_type: str = "TASK"
+
+
+@register_simple(
+    name="project",
+    event_match="PROJECT",
+    match_field="form_type",
+    payload_type=ProjectForm,
+)
+def project(event: ProjectForm):
     # register_simple = the always-on "just project this" case — no
     # effective_from=0 / effective_to=None ceremony. match_field routes on the
-    # payload's form_type rather than the stream path.
+    # payload's form_type rather than the stream path. payload_type turns the
+    # event into a ProjectForm before this is called.
     return Upsert(
         model_label="cookbook.Project",
-        lookup={"code": event["code"]},
-        defaults={"name": event["name"]},
+        lookup={"code": event.code},
+        defaults={"name": event.name},
     )
 
 
 @register_handler(
-    name="task", event_match="TASK", effective_from=0, match_field="form_type", stage=1
+    name="task",
+    event_match="TASK",
+    effective_from=0,
+    match_field="form_type",
+    stage=1,
+    payload_type=TaskForm,
 )
-def task(event, reader):  # stage > 0 ⇒ fn(event, reader)
-    linked = reader.get("cookbook.Project", code=event["project_code"])
+def task(event: TaskForm, reader):  # stage > 0 ⇒ fn(event, reader)
+    linked = reader.get("cookbook.Project", code=event.project_code)
     return Upsert(
         model_label="cookbook.Task",
-        lookup={"task_id": event["task_id"]},
+        lookup={"task_id": event.task_id},
         defaults={
-            "title": event["title"],
+            "title": event.title,
             "project_id": linked.pk if linked is not None else None,
         },
     )
 ```
+
+`form_type` is in each class so that an event appended from an instance is still routed.
+The two dataclasses are optional: without `payload_type=` a handler gets the event as a
+dict. See [Give a handler a class instead of a
+dict](versioned-handlers.md#give-a-handler-a-class-instead-of-a-dict).
 
 !!! tip "One handler for several form types"
     `event_match` also takes a **set** of patterns, so one registration can

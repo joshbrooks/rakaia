@@ -138,8 +138,8 @@ def normalize_temporal(model: type, field_name: str, value: Any) -> Any:
     sufficient on its own — a parsed ``…05.123`` still won't equal a stored
     ``…05.123456``, so the column value has to come down to meet it. The cost is
     that a genuine sub-millisecond change reads as unchanged; that is accepted,
-    because sub-millisecond precision cannot survive the log in the first place,
-    and the alternative is a phantom difference on every row forever (#83).
+    because sub-millisecond precision does not survive in an event written from a
+    dict or a model (only from a dataclass, see `rakaia.encode_payload`), and the alternative is a phantom difference on every row forever (#83).
 
     This is a **comparison** device only: it never writes a truncated value back,
     so the column keeps its full precision.
@@ -203,8 +203,9 @@ def normalize_temporal(model: type, field_name: str, value: Any) -> Any:
 #: database keeps microseconds, **both** sides are truncated to milliseconds
 #: before comparing. The deliberate cost: a genuine sub-millisecond change is
 #: reported as unchanged and skipped. That is the right trade because
-#: sub-millisecond precision cannot survive the log at all, so a value the log
-#: can never distinguish is not a difference the projection should act on —
+#: sub-millisecond precision does not survive in an event written from a dict or a
+#: model (only from a dataclass, see `rakaia.encode_payload`), so it is not a
+#: difference the projection should act on —
 #: whereas not truncating means a phantom difference on essentially every row
 #: with a timestamp, forever (#83).
 #:

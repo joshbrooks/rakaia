@@ -53,6 +53,10 @@ runnable demo for each.
   checker checks that the function takes that class. An event that does not fit fails like
   any other handler error. An edit to the class, or to a class or enum inside it, is
   reported as drift. Handlers that take a dict keep their fingerprints.
+- **`append_event` and `fold_events` take a frozen dataclass** as well as a dict, and
+  refuse a value that does not fit its field before anything is written. Only the fields
+  of the class are stored, so include the one your handlers route on. For the other ways
+  of writing an event, call `encode_payload` first.
 
 ### Changed
 

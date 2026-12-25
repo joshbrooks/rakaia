@@ -387,6 +387,58 @@ store-backed registry, resetting the dedup cache means the next `register()`
 re-appends an audit event even for an already-persisted registration — delete the
 meta-stream via the store if you need a truly clean slate.
 
+### Give a handler a class instead of a dict
+
+Describe the event as a frozen dataclass and pass it as `payload_type=`. The handler gets
+an instance, your editor knows its fields, and an event with a missing or wrong field
+stops with a `PayloadMismatchError` that names the field, never its value.
+
+```python
+from dataclasses import dataclass
+from decimal import Decimal
+from enum import StrEnum
+
+from rakaia import Upsert, register_handler
+
+
+class OrderStatus(StrEnum):
+    PAID = "PAID"
+    CANCELLED = "CANCELLED"
+
+
+@dataclass(frozen=True)
+class OrderPlaced:
+    order_id: str
+    status: OrderStatus
+    total: Decimal
+    note: str | None = None
+    kind: str = "order_placed"
+
+
+@register_handler(
+    "totals", "order_placed", 0, match_field="kind", payload_type=OrderPlaced
+)
+def totals(event: OrderPlaced) -> Upsert:
+    return Upsert("shop.Order", {"order_id": event.order_id}, {"total": event.total})
+```
+
+- **Only some events on the stream are this one?** Route with `match_field`, as above. The
+  event is converted before the handler runs, so an `if` inside it comes too late.
+- **Old events have another shape?** Upcasters run first and still work on dicts, so the
+  class describes the newest shape. Or give each version of the handler its own class.
+- **A field the class does not name is ignored.** Give a field a default only where
+  leaving it out is normal: a renamed field with a default goes unnoticed.
+- **Nothing is guessed.** `"5"` is not an `int`. A `Decimal` may be text or a number.
+- **Editing the class is drift**, and so is editing a class or enum inside it.
+
+`append_event` and `fold_events` take an instance too. They store the fields of the class
+and nothing else, so a class you append needs the field you route on: that is what `kind`
+is for above. Without it the event is stored and no handler ever sees it. For any other
+way of writing or reading, `encode_payload` and `decode_payload` do the conversion on
+their own.
+[ADR 0011](adr/0011-an-event-can-be-read-as-a-dataclass.md) lists the field types and the
+reasons.
+
 ### Handler dependencies
 
 A stage-0 handler is called as `fn(event)` and a stage > 0 handler as
