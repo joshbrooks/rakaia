@@ -189,6 +189,8 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+# Signatures written for the type checker; no body uses its arguments.
+"tests/typing/**" = ["ARG001"]
 # Printing *is* the interface here: `__main__.py` is a CLI, the examples are
 # runnable demos that narrate what they prove, and `scripts/` is developer
 # tooling. Keeping T20 selected everywhere else is what stops a debug `print`
@@ -216,8 +218,9 @@ typeCheckingMode = "standard"
 # A computed `__all__` is invisible to a consumer's type checker, which is how
 # 0.7.0 shipped names pyright <1.1.410 and `mypy --strict` called private.
 reportUnsupportedDunderAll = "error"
-include = ["src"]
-exclude = ["tests"]
+# `tests/typing` calls the public API the way an app does, so a signature that
+# rejects correct code, or accepts wrong code, fails here.
+include = ["src", "tests/typing"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

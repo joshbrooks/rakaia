@@ -181,7 +181,7 @@ Redis). `just --list` shows everything; see [`docs/deployment.md`](docs/deployme
 
 `just install`, then `just check` (lint + format + types + tests + docs build).
 Or by hand: `uv sync --extra dev --extra django`, then `uv run pytest`,
-`uv run ruff check`, `uv run pyright src/`.
+`uv run ruff check`, `uv run pyright`.
 
 ### Protocol conformance
 

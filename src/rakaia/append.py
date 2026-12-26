@@ -28,6 +28,7 @@ import json
 from collections.abc import Callable
 from typing import Any
 
+from .protocols import WritableStore
 from .types import AppendOptions
 
 
@@ -42,7 +43,7 @@ def snapshots_equal(a: Any, b: Any) -> bool:
 
 
 def append_if_changed(
-    store: Any,
+    store: WritableStore,
     path: str,
     data: bytes,
     *,
@@ -53,7 +54,7 @@ def append_if_changed(
     """Append `data` to `path` only if its snapshot differs from `current`.
 
     Args:
-        store: any store with an ``append(path, data, options)`` method.
+        store: the store to append to.
         path: the stream path.
         data: the JSON-encoded event bytes to append.
         current: the subject's current snapshot (in the same shape `snapshot_of`

@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ._asgi import (
+    ASGIApp,
     BodyTooLarge,
     Receive,
     Scope,
@@ -323,8 +324,11 @@ DEFAULT_MAX_BODY_BYTES = 8 * 1024 * 1024
 DEFAULT_SSE_MAX_SECONDS = 60.0
 """The default for `ServerOptions.sse_max_seconds`: spec §5.8 asks for about 60."""
 
-Authorize = Callable[[Scope, str], Any]
-"""What `ServerOptions.authorize` is: called with the ASGI scope and the action."""
+Authorize = Callable[[Any, str], Any]
+"""What `ServerOptions.authorize` is: called with the ASGI scope and the action.
+
+The scope is `Any` so a hook may annotate it as `dict[str, Any]` or as its own
+library's scope type."""
 
 
 @dataclass
@@ -528,7 +532,7 @@ def require_authorize() -> None:
 def create_app(
     store: StreamServerStore | None = None,
     options: ServerOptions | None = None,
-) -> Any:
+) -> ASGIApp:
     """
     Create a plain ASGI application implementing the Durable Streams protocol.
 

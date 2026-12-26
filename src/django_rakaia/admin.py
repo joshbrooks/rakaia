@@ -527,7 +527,7 @@ class ConsumerOutcomeAdmin(_ReadOnlyAdmin):
         )
 
 
-def register_stream_event_admin(event_model_class):
+def register_stream_event_admin(event_model_class: type[StreamEvent]) -> None:
     """
     Register a concrete StreamEvent subclass with the admin.
 

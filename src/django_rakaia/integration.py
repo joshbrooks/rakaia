@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import dataclasses
 from collections.abc import Callable
 from typing import Any
@@ -10,6 +12,7 @@ from rakaia.protocol_server import (
     DEFAULT_MAX_BODY_BYTES,
     DEFAULT_READ_PAGE_SIZE,
     DEFAULT_SSE_MAX_SECONDS,
+    ASGIApp,
 )
 from rakaia.protocols import StreamServerStore
 
@@ -21,7 +24,7 @@ def get_asgi_app(
     store: StreamServerStore | None = None,
     *,
     reshape_events: dict[str, Callable[[Any], Any]] | None = None,
-) -> object:
+) -> ASGIApp:
     """
     Get the Rakaia ASGI application configured with the store `RAKAIA_STORE` names.
 

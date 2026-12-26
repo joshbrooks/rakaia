@@ -54,7 +54,7 @@ import shutil
 import threading
 import time
 import uuid
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1216,7 +1216,9 @@ class JsonlStreamStore:
             self.delete(path)
             raise StreamNotFound(f"Stream not found: {path}") from None
 
-    async def run_sync(self, fn: Any, *args: Any, **kwargs: Any) -> Any:
+    async def run_sync[**P, T](
+        self, fn: Callable[P, T], *args: P.args, **kwargs: P.kwargs
+    ) -> T:
         """Run a synchronous store call for an async server, in a thread.
 
         Unlike Django, `open()` is allowed on the event loop, but not instant, and

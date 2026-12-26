@@ -29,7 +29,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from typing import Any
@@ -992,7 +992,9 @@ class DjangoStreamStore:
         """The entry offset `offset` denotes. Delegates to `parse_offset`."""
         return parse_offset(offset)
 
-    async def run_sync(self, fn: Any, *args: Any, **kwargs: Any) -> Any:
+    async def run_sync[**P, T](
+        self, fn: Callable[P, T], *args: P.args, **kwargs: P.kwargs
+    ) -> T:
         """Run a synchronous store call for an async server, in a thread.
 
         Django raises `SynchronousOnlyOperation` on any ORM access from an async
@@ -1012,7 +1014,7 @@ class DjangoStreamStore:
         if not denied:
             return await sync_to_async(fn, thread_sensitive=True)(*args, **kwargs)
 
-        def _guarded(*inner_args: Any, **inner_kwargs: Any) -> Any:
+        def _guarded(*inner_args: P.args, **inner_kwargs: P.kwargs) -> T:
             with deny_database_access(*denied):
                 return fn(*inner_args, **inner_kwargs)
 
