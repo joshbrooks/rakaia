@@ -43,6 +43,10 @@ runnable demo for each.
   tables in one step (`append_and_project`) now numbers its events with it.
 - **`DjangoStreamStore.using`** names the database alias the store writes to, so a
   caller can project in the same transaction as an append.
+- **An event can be read as a frozen dataclass.** `decode_payload` builds one from an
+  event's dict and `encode_payload` turns it back, using only the standard library. A
+  value that does not fit raises `PayloadMismatchError`, which names the field and never
+  the value; its reason code is `payload_mismatch`. See ADR 0011.
 
 ### Changed
 

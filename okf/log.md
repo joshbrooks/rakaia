@@ -2,6 +2,8 @@
 
 ## 2026-12-26
 
+* **Update**: [Versioned handlers & replay](concepts/versioned-handlers-and-replay.md) —
+  `decode_payload` and `encode_payload`, an event as a frozen dataclass (ADR 0011).
 * **Update**: [Protocol & streams](concepts/protocol-and-streams.md) — `Offset`, the type
   of a stream position, and `ReadPage`, what `read` returns.
 * **Update**: [Effects & executors](concepts/effects-and-executors.md) — `HandlerResult`,

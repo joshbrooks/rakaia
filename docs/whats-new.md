@@ -767,7 +767,7 @@ whatever Python class had been raised, which is not a vocabulary: rename the
 class and every count an operator had built quietly changes meaning.
 
 **What rakaia does.** Everything the library raises while applying an event now
-carries a stable code, and the ten of them are a published, closed set. The loop
+carries a stable code, and they are a published, closed set. The loop
 records the code; renaming anything inside rakaia cannot change it. Your own
 exceptions are not in that set and are not pretended into it — they are recorded
 under one code, `unhandled`, with the exception's type beside it and its message
