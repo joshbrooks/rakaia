@@ -20,7 +20,8 @@ Imported from `rakaia`:
 
 * `StreamStore` — `create` / `append` / `read` / `close_stream` / `delete` /
   `get_current_offset` / `get_generation` / `adopt_generation`. `read(path, offset)`
-  returns messages after an offset, so a reader can resume, and takes a `limit`
+  returns a `ReadPage` (`messages`, `up_to_date`) after an `Offset`, which is plain
+  text with a name for type checkers, so a reader can resume, and takes a `limit`
   when the caller wants one page of them. `delete` takes the events only that
   stream referred to; one shared with another stream is kept.
   `get_generation` is the stamp that changes when a stream is recreated;

@@ -56,9 +56,11 @@ from rakaia.types import (
     AppendResult,
     CloseResult,
     Envelope,
+    Offset,
     ProducerAccepted,
     ProducerState,
     ProducerValidationResult,
+    ReadPage,
     StreamClosed,
     StreamMessage,
     StreamNotFound,
@@ -899,8 +901,8 @@ class DjangoStreamStore:
             return results
 
     def read(
-        self, path: str, offset: str | None = None, *, limit: int | None = None
-    ) -> tuple[list[StreamMessage], bool]:
+        self, path: str, offset: Offset | None = None, *, limit: int | None = None
+    ) -> ReadPage:
         """Return ``(messages, up_to_date)`` ordered oldest-first.
 
         With no `offset`, returns every message; with one, returns the messages
@@ -922,11 +924,11 @@ class DjangoStreamStore:
             raise ValueError(f"limit must be >= 1, got {limit}")
         self._touch(stream)
         if limit is None:
-            return self._read_since(stream, offset), True
+            return ReadPage(self._read_since(stream, offset), True)
         # One row past the page is how "more remain" is known without a count.
         return page_of(self._read_since(stream, offset, limit=limit + 1), limit)
 
-    def peek(self, path: str, offset: str | None) -> list[StreamMessage]:
+    def peek(self, path: str, offset: Offset | None) -> list[StreamMessage]:
         """`read` without extending the TTL window; see `StreamServerStore.peek`."""
         return self._read_since(self._require(path), offset)
 
@@ -956,7 +958,7 @@ class DjangoStreamStore:
             entries = entries[:limit]
         return [message_of(entry) for entry in entries]
 
-    def seq_of(self, path: str, offset: str | None) -> int:
+    def seq_of(self, path: str, offset: Offset | None) -> int:
         """How many entries are at or before `offset`; see `ReportsSeq`.
 
         One indexed ``COUNT`` over the stream's entries, without loading them.
@@ -967,7 +969,7 @@ class DjangoStreamStore:
         return stream.entries.filter(offset__lte=self._parse_offset(offset)).count()
 
     def _read_since(
-        self, stream: Stream, offset: str | None = None, *, limit: int | None = None
+        self, stream: Stream, offset: Offset | None = None, *, limit: int | None = None
     ) -> list[StreamMessage]:
         """The messages after `offset`, without extending the TTL window.
 
@@ -988,7 +990,7 @@ class DjangoStreamStore:
         return [message_of(entry) for entry in entries]
 
     @staticmethod
-    def _parse_offset(offset: str) -> int:
+    def _parse_offset(offset: Offset) -> int:
         """The entry offset `offset` denotes. Delegates to `parse_offset`."""
         return parse_offset(offset)
 
@@ -1127,7 +1129,7 @@ class DjangoStreamStore:
         """
         stream_rules.check_protocol_delete(path, permanent=self._permanent)
 
-    def get_current_offset(self, path: str) -> str | None:
+    def get_current_offset(self, path: str) -> Offset | None:
         """The latest offset ever issued for the stream as a string, or None if
         the stream is absent.
 

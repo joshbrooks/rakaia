@@ -30,7 +30,7 @@ from typing import Literal, Protocol, runtime_checkable
 from .outcomes import Outcome
 from .protocols import CursorStore, OutcomeStore
 from .subscription import Consumed, OnErrorPolicy, consume
-from .types import StreamMessage
+from .types import Offset, StreamMessage
 
 
 @runtime_checkable
@@ -56,7 +56,7 @@ class ConsumerCursorStore(Protocol):
         """The last committed offset for this consumer and stream, or ``None``."""
         ...
 
-    def commit(self, consumer: str, stream_path: str, offset: str) -> None:
+    def commit(self, consumer: str, stream_path: str, offset: Offset) -> None:
         """Persist `offset` as the cursor. Called only after the message it
         belongs to has been applied and any outcome recorded."""
         ...
@@ -91,13 +91,13 @@ class InMemoryConsumerCursorStore:
     """
 
     def __init__(self) -> None:
-        self._offsets: dict[tuple[str, str], str] = {}
+        self._offsets: dict[tuple[str, str], Offset] = {}
         self._generations: dict[tuple[str, str], str] = {}
 
-    def load(self, consumer: str, stream_path: str) -> str | None:
+    def load(self, consumer: str, stream_path: str) -> Offset | None:
         return self._offsets.get((consumer, stream_path))
 
-    def commit(self, consumer: str, stream_path: str, offset: str) -> None:
+    def commit(self, consumer: str, stream_path: str, offset: Offset) -> None:
         self._offsets[(consumer, stream_path)] = offset
 
     def load_generation(self, consumer: str, stream_path: str) -> str | None:
@@ -163,6 +163,7 @@ class Consumer:
             on_error: ``"skip"`` or ``"halt"``. No default, deliberately.
         """
         cursors = self.cursors
+        saved = cursors.load(self.name, self.path)
         keeps = cursors if isinstance(cursors, KeepsGeneration) else None
         return consume(
             self.store,
@@ -170,7 +171,7 @@ class Consumer:
             apply,
             consumer=self.name,
             on_error=on_error,
-            cursor=self.cursors.load(self.name, self.path),
+            cursor=None if saved is None else Offset(saved),
             commit=lambda offset: self.cursors.commit(self.name, self.path, offset),
             outcomes=self.outcomes,
             subject_of=self.subject_of,

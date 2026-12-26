@@ -46,6 +46,11 @@ runnable demo for each.
 
 ### Changed
 
+- **A position in a stream has its own type.** Offsets and cursors are typed `Offset`,
+  so a type checker notices one swapped with a stream path or a consumer name. It is
+  still plain text when the code runs.
+- **A read answers with names.** `read` on rakaia's own stores, and `page_of`, return a
+  `ReadPage` with `messages` and `up_to_date`. It still unpacks as a pair.
 - **Fixed choices are enums.** `PollStatus`, `OnErrorPolicy`, `OnDriftPolicy` and
   `UpsertOutcome` are now `StrEnum`s, and `FindingKind`, the kind of an `OrderFinding`,
   is exported. Each member compares, prints and serialises as its plain text, and the

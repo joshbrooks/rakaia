@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .protocols import SignalsNewMessages, StreamServerStore
-from .types import Stream, StreamMessage, StreamNotFound
+from .types import Offset, Stream, StreamMessage, StreamNotFound
 
 __all__ = ["LiveRead", "Page"]
 
@@ -85,7 +85,7 @@ class LiveRead:
     """One reader's position on one stream, and the signal it took last."""
 
     def __init__(
-        self, store: StreamServerStore, path: str, offset: str, *, limit: int | None
+        self, store: StreamServerStore, path: str, offset: Offset, *, limit: int | None
     ) -> None:
         self.store = store
         self.path = path

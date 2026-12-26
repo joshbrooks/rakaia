@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal, NamedTuple, NewType, TypedDict
 
 # =============================================================================
 # Protocol constants
@@ -43,8 +43,17 @@ SSE_CURSOR_FIELD = "streamCursor"
 SSE_UP_TO_DATE_FIELD = "upToDate"
 SSE_CLOSED_FIELD = "streamClosed"
 
+Offset = NewType("Offset", str)
+"""A position in a stream, as a store issued it.
+
+It is plain text when the code runs. The separate name lets a type checker notice an
+offset swapped with a stream path or a consumer name. Wrap text that came from outside,
+such as a request or your own table: ``Offset(row.position)``. Compare offsets with
+`rakaia.offsets.after` rather than by reading a number out of one.
+"""
+
 # Offset format: zero-padded 16-digit numbers separated by underscore
-INITIAL_OFFSET = "0000000000000000_0000000000000000"
+INITIAL_OFFSET = Offset("0000000000000000_0000000000000000")
 
 # `VALID_OFFSET_PATTERN` used to live here. It enumerated rakaia's own two
 # formats, which made it a *format* check wearing a *syntax* check's docstring,
@@ -237,7 +246,7 @@ class StreamMessage:
     data: bytes
     """The raw bytes of the message."""
 
-    offset: str
+    offset: Offset
     """The offset after this message. Format: '{read_seq}_{byte_offset}'."""
 
     timestamp: float
@@ -292,6 +301,16 @@ class StreamMessage:
         )
 
 
+class ReadPage[T = StreamMessage](NamedTuple):
+    """What a store's ``read`` returns. It unpacks as ``messages, up_to_date``."""
+
+    messages: list[T]
+    """The messages after the offset asked for, oldest first."""
+
+    up_to_date: bool
+    """False when a ``limit`` left messages behind."""
+
+
 @dataclass
 class ProducerState:
     """
@@ -334,7 +353,7 @@ class Stream:
     content_type: str | None = None
     """Content type of the stream."""
 
-    current_offset: str = INITIAL_OFFSET
+    current_offset: Offset = INITIAL_OFFSET
     """Current offset (next offset to write to)."""
 
     last_seq: str | None = None
@@ -600,6 +619,6 @@ class AppendResult:
 class CloseResult:
     """Result of a close operation."""
 
-    final_offset: str = ""
+    final_offset: Offset = Offset("")
     already_closed: bool = False
     producer_result: ProducerValidationResult | None = None

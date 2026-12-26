@@ -54,6 +54,7 @@ from .types import (
     SSE_CURSOR_FIELD,
     SSE_OFFSET_FIELD,
     SSE_UP_TO_DATE_FIELD,
+    ReadPage,
     StreamMessage,
     clean_tags,
 )
@@ -116,7 +117,7 @@ class ReadVerdict:
     body: bytes | None = b""
 
 
-def page_of[T](messages: list[T], limit: int | None) -> tuple[list[T], bool]:
+def page_of[T](messages: list[T], limit: int | None) -> ReadPage[T]:
     """Cut `messages` to one page: ``(page, up_to_date)``.
 
     `limit=None` means no paging: everything, up to date. Otherwise at most
@@ -129,8 +130,8 @@ def page_of[T](messages: list[T], limit: int | None) -> tuple[list[T], bool]:
     """
     check_page_size(limit)
     if limit is None:
-        return messages, True
-    return messages[:limit], len(messages) <= limit
+        return ReadPage(messages, True)
+    return ReadPage(messages[:limit], len(messages) <= limit)
 
 
 def check_page_size(limit: int | None) -> None:

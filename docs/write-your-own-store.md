@@ -24,6 +24,7 @@ import time
 
 from rakaia import (
     AppendResult,
+    Offset,
     StreamFacts,
     StreamMessage,
     StreamNotFound,
@@ -85,7 +86,7 @@ class ListStore:
                 self._offset += 1
                 message = StreamMessage(
                     data=payload,
-                    offset=f"{self._offset:016d}",
+                    offset=Offset(f"{self._offset:016d}"),
                     timestamp=time.time(),
                     event_ts=write.event_ts,
                     label=write.label,
@@ -118,7 +119,7 @@ class ListStore:
         if path not in self._messages:
             return None
         messages = self._messages[path]
-        return messages[-1].offset if messages else f"{self._offset:016d}"
+        return messages[-1].offset if messages else Offset(f"{self._offset:016d}")
 ```
 
 Three things are worth knowing before you change it:
@@ -131,7 +132,8 @@ Three things are worth knowing before you change it:
   `AppendOptions` itself.
 - **An offset is a token you invent.** Readers hand it back to you and compare it
   with `>` as text, so it must sort the way the messages were written. Zero-padded
-  numbers do; plain numbers do not (`"9" > "10"`).
+  numbers do; plain numbers do not (`"9" > "10"`). `Offset(...)` changes nothing when
+  it runs; it tells a type checker that this text is a position.
 - **`read` takes a page size.** `page_of` refuses a size below one, cuts the
   page and says whether any messages were left over.
 
@@ -263,6 +265,7 @@ from rakaia import (
     AppendResult,
     CloseResult,
     InvalidOffset,
+    Offset,
     ProducerAccepted,
     Stream,
     StreamConfig,
@@ -284,7 +287,7 @@ from rakaia import (
 
 
 def _offset(n):
-    return f"{n:016d}"
+    return Offset(f"{n:016d}")
 
 
 class ServerListStore:

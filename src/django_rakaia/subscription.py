@@ -23,6 +23,7 @@ from django.db import transaction
 
 from rakaia.offsets import after as offsets_after
 from rakaia.subscription import CursorStore, Poll, poll
+from rakaia.types import Offset
 
 from .models import ConsumerCursor
 
@@ -45,7 +46,7 @@ class CursorMovedBackwards(RuntimeError):
 
 def load_cursor(
     consumer_id: str, stream_path: str, *, using: str | None = None
-) -> str | None:
+) -> Offset | None:
     """The consumer's last committed offset for `stream_path`, or None."""
     row = (
         ConsumerCursor.objects.using(using)
@@ -54,7 +55,7 @@ def load_cursor(
     )
     if row is None or row.offset == _NO_POSITION:
         return None
-    return row.offset
+    return Offset(row.offset)
 
 
 def load_generation(
@@ -81,7 +82,7 @@ def commit_generation(
 def commit_cursor(
     consumer_id: str,
     stream_path: str,
-    offset: str,
+    offset: Offset,
     *,
     using: str | None = None,
     generation: str | None = None,

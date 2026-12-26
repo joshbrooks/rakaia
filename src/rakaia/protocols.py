@@ -24,7 +24,7 @@ from collections.abc import Callable, Iterable
 from typing import Any, Protocol, runtime_checkable
 
 from .outcomes import Outcome
-from .types import AppendOptions, AppendResult, CloseResult, StreamMessage
+from .types import AppendOptions, AppendResult, CloseResult, Offset, StreamMessage
 from .types import Stream as StreamMetadata
 
 
@@ -46,7 +46,7 @@ class ReadableStore(Protocol):
     """
 
     def read(
-        self, path: str, offset: str | None = None
+        self, path: str, offset: Offset | None = None
     ) -> tuple[list[StreamMessage], bool]:
         """Return ``(messages, up_to_date)`` for `path`, ordered oldest-first.
 
@@ -188,7 +188,7 @@ class StreamServerStore(WritableStore, Protocol):
         ...
 
     def read(
-        self, path: str, offset: str | None = None, *, limit: int | None = None
+        self, path: str, offset: Offset | None = None, *, limit: int | None = None
     ) -> tuple[list[StreamMessage], bool]:
         """`ReadableStore.read`, plus a page size.
 
@@ -254,7 +254,7 @@ class StreamServerStore(WritableStore, Protocol):
         """
         ...
 
-    def peek(self, path: str, offset: str | None) -> list[StreamMessage]:
+    def peek(self, path: str, offset: Offset | None) -> list[StreamMessage]:
         """Every message after `offset`, without extending the TTL window.
 
         For a caller that only looks. `read` counts as activity, so a look
@@ -372,7 +372,7 @@ class ReportsSeq(Protocol):
     it to number the events an append just stored.
     """
 
-    def seq_of(self, path: str, offset: str | None) -> int:
+    def seq_of(self, path: str, offset: Offset | None) -> int:
         """How many of `path`'s messages are at or before `offset`.
 
         That is the seq of the first message ``read(path, offset)`` returns: 0

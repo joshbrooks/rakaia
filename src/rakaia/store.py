@@ -33,8 +33,10 @@ from .types import (
     AppendOptions,
     AppendResult,
     CloseResult,
+    Offset,
     ProducerAccepted,
     ProducerValidationResult,
+    ReadPage,
     Stream,
     StreamMessage,
     StreamNotFound,
@@ -385,8 +387,8 @@ class StreamStore:
     # =========================================================================
 
     def read(
-        self, path: str, offset: str | None = None, *, limit: int | None = None
-    ) -> tuple[list[StreamMessage], bool]:
+        self, path: str, offset: Offset | None = None, *, limit: int | None = None
+    ) -> ReadPage:
         """
         Read messages from a stream starting at the given offset.
 
@@ -407,7 +409,7 @@ class StreamStore:
 
         return page_of(self._messages_after(stream, offset), limit)
 
-    def peek(self, path: str, offset: str | None) -> list[StreamMessage]:
+    def peek(self, path: str, offset: Offset | None) -> list[StreamMessage]:
         """`read` without extending the TTL window; see `StreamServerStore.peek`."""
         stream = self._get_if_not_expired(path)
         if stream is None:
@@ -434,7 +436,7 @@ class StreamStore:
         )
 
     def _messages_after(
-        self, stream: Stream, offset: str | None
+        self, stream: Stream, offset: Offset | None
     ) -> list[StreamMessage]:
         messages = self._messages.get(stream.path, [])
         if not offset or offset == "-1":
@@ -449,7 +451,7 @@ class StreamStore:
 
         return messages[idx:]
 
-    def seq_of(self, path: str, offset: str | None) -> int:
+    def seq_of(self, path: str, offset: Offset | None) -> int:
         """How many messages are at or before `offset`; see `ReportsSeq`."""
         stream = self._get_if_not_expired(path)
         if stream is None:
@@ -457,7 +459,7 @@ class StreamStore:
         held = len(self._messages.get(path, []))
         return held - len(self._messages_after(stream, offset))
 
-    def get_current_offset(self, path: str) -> str | None:
+    def get_current_offset(self, path: str) -> Offset | None:
         """Get the current offset for a stream."""
         stream = self._get_if_not_expired(path)
         return stream.current_offset if stream else None
@@ -568,7 +570,7 @@ class StreamStore:
         return tuple(stored)
 
     @staticmethod
-    def _check_offset(offset: str) -> None:
+    def _check_offset(offset: Offset) -> None:
         """Reject an offset this store did not issue.
 
         Offsets here are compound `{read_seq}_{byte}` tokens and are compared
@@ -581,7 +583,7 @@ class StreamStore:
         """
         COMPOUND.require(offset)
 
-    def _find_offset_index(self, stream: Stream, offset: str) -> int:
+    def _find_offset_index(self, stream: Stream, offset: Offset) -> int:
         """Find first message with offset > given offset (lexicographic)."""
         for i, msg in enumerate(self._messages.get(stream.path, [])):
             if msg.offset > offset:

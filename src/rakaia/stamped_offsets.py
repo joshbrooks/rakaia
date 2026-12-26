@@ -25,7 +25,9 @@ from .types import (
     AppendResult,
     CloseResult,
     InvalidOffset,
+    Offset,
     OffsetGone,
+    ReadPage,
     Stream,
     StreamMessage,
     StreamNotFound,
@@ -90,10 +92,10 @@ class StampedOffsetStore:
             raise ValueError(f"app stamp {app!r} is too long to be part of an offset")
         return prefix
 
-    def _out(self, prefix: str, offset: str) -> str:
-        return f"{prefix}_{offset}"
+    def _out(self, prefix: str, offset: Offset) -> Offset:
+        return Offset(f"{prefix}_{offset}")
 
-    def _in(self, path: str, offset: str | None) -> tuple[str, str | None]:
+    def _in(self, path: str, offset: Offset | None) -> tuple[str, Offset | None]:
         """The prefix for `path` and the wrapped store's offset for `offset`.
 
         Raises `InvalidOffset` for an offset with no stamp and `OffsetGone` for
@@ -111,7 +113,7 @@ class StampedOffsetStore:
         stream = self.store.get(path)
         if stream is not None and after(position, stream.current_offset):
             raise OffsetGone(f"Offset is past the end of this stream: {offset}")
-        return prefix, position
+        return prefix, Offset(position)
 
     def _messages_out(
         self, prefix: str, messages: list[StreamMessage]
@@ -146,18 +148,18 @@ class StampedOffsetStore:
         prefix = self._prefix(path, stream.generation)
         return replace(stream, current_offset=self._out(prefix, stream.current_offset))
 
-    def get_current_offset(self, path: str) -> str | None:
+    def get_current_offset(self, path: str) -> Offset | None:
         stream = self.get(path)
         return None if stream is None else stream.current_offset
 
     def read(
-        self, path: str, offset: str | None = None, *, limit: int | None = None
-    ) -> tuple[list[StreamMessage], bool]:
+        self, path: str, offset: Offset | None = None, *, limit: int | None = None
+    ) -> ReadPage:
         prefix, inner = self._in(path, offset)
         messages, up_to_date = self.store.read(path, inner, limit=limit)
-        return self._messages_out(prefix, messages), up_to_date
+        return ReadPage(self._messages_out(prefix, messages), up_to_date)
 
-    def peek(self, path: str, offset: str | None) -> list[StreamMessage]:
+    def peek(self, path: str, offset: Offset | None) -> list[StreamMessage]:
         prefix, inner = self._in(path, offset)
         return self._messages_out(prefix, self.store.peek(path, inner))
 

@@ -36,7 +36,7 @@ from rakaia.effects import Executor
 from rakaia.protocols import ProjectionReader, WritableStore
 from rakaia.registry import HandlerRegistry
 from rakaia.replaying import replay_messages
-from rakaia.types import StreamMessage
+from rakaia.types import Offset, StreamMessage
 
 #: The in-memory stream path a live fold replays through.
 #:
@@ -166,7 +166,7 @@ def fold_events(
     messages = [
         StreamMessage(
             data=json.dumps(event, cls=DjangoJSONEncoder).encode("utf-8"),
-            offset=str(index),
+            offset=Offset(str(index)),
             timestamp=0.0,
             label=label,
         )

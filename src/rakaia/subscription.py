@@ -43,7 +43,7 @@ from .errors import EXCEPTION_TYPE_KEY, UNHANDLED, RakaiaError
 from .offsets import after as offsets_after
 from .outcomes import Outcome, OutcomeStatus, Stage
 from .protocols import CursorStore, OutcomeStore, ReportsGeneration
-from .types import StreamMessage
+from .types import Offset, StreamMessage
 
 _log = logging.getLogger("rakaia.subscription")
 
@@ -85,7 +85,7 @@ class Poll:
     messages: list[StreamMessage]
     """The messages to apply, oldest-first (empty when caught up or absent)."""
 
-    cursor: str | None
+    cursor: Offset | None
     """The new cursor to persist — the last consumed offset. Unchanged when
     caught up; ``None`` when the stream is absent."""
 
@@ -110,7 +110,7 @@ class Poll:
 def poll(
     store: CursorStore,
     path: str,
-    cursor: str | None,
+    cursor: Offset | None,
     *,
     generation: str | None = None,
 ) -> Poll:
@@ -133,9 +133,10 @@ def poll(
         the saved cursor first, because a database commit of a lower offset raises
         `CursorMovedBackwards`.
     """
-    head = store.get_current_offset(path)
-    if head is None:
+    found = store.get_current_offset(path)
+    if found is None:
         return Poll(messages=[], cursor=None, status=PollStatus.ABSENT)
+    head = Offset(found)
 
     current = generation_of(store, path)
     if generation is not None and current is not None and current != generation:
@@ -197,7 +198,7 @@ def generation_of(store: object, path: str) -> str | None:
     return store.get_generation(path) if isinstance(store, ReportsGeneration) else None
 
 
-def _tail(messages: list[StreamMessage], fallback: str) -> str:
+def _tail(messages: list[StreamMessage], fallback: Offset) -> Offset:
     """The last message's offset, or `fallback` when there are no messages."""
     return messages[-1].offset if messages else fallback
 
@@ -253,7 +254,7 @@ class Consumed:
     """Every outcome recorded this pass, in the order recorded: the ones `apply`
     returned as well as the ones the loop wrote for an exception."""
 
-    cursor: str | None
+    cursor: Offset | None
     """The cursor as it stands now — what was last committed, not what was
     polled. Below the poll's cursor when the pass halted."""
 
@@ -283,8 +284,8 @@ def consume(
     *,
     consumer: str,
     on_error: OnErrorPolicy | Literal["skip", "halt"],
-    cursor: str | None = None,
-    commit: Callable[[str], None] | None = None,
+    cursor: Offset | None = None,
+    commit: Callable[[Offset], None] | None = None,
     outcomes: OutcomeStore | None = None,
     subject_of: Callable[[StreamMessage], str] | None = None,
     sequence_of: Callable[[StreamMessage], str] | None = None,
@@ -508,7 +509,7 @@ def consume(
     )
 
 
-def _commit(commit: Callable[[str], None] | None, offset: str) -> None:
+def _commit(commit: Callable[[Offset], None] | None, offset: Offset) -> None:
     """Persist a cursor, if the caller gave somewhere to persist it."""
     if commit is not None:
         commit(offset)
