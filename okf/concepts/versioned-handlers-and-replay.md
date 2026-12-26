@@ -60,6 +60,8 @@ Imported from `rakaia`:
 * Typed payloads (ADR 0011): `decode_payload(cls, event)` builds a frozen dataclass from an
   event's dict, `encode_payload(obj)` turns it back. Fields the class does not name are
   ignored; a missing or wrong one raises `PayloadMismatchError`, naming the field only.
+  `payload_type=cls` on `register_handler` / `register_simple` gives the handler an
+  instance, built after upcasting and routing; an edit to the class is drift.
 
 # Demonstrated by
 

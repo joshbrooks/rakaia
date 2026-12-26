@@ -330,6 +330,7 @@ def _with_sneaky_handler() -> HandlerRegistry:
             v.effective_to,
             match_field=v.match_field,
             stage=v.stage,
+            payload_type=v.payload_type,
         )
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # it is impure on purpose

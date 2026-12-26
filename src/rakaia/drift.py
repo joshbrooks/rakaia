@@ -75,7 +75,7 @@ class DriftLedger:
     drifted: list[str] = field(default_factory=list)
     """Names of the drifted rules, deduplicated, in the order first seen."""
 
-    # Source hashes computed under this ledger, keyed by the callable.
+    # Source hashes computed under this ledger, keyed by the callable and its payload class.
     #
     # Drift is a property of a *registration*, not of an event: a rule's source
     # cannot change while its own replay is running. Checking it per event meant
@@ -100,21 +100,31 @@ class DriftLedger:
         # A misspelt policy would otherwise act as "warn".
         self.on_drift = OnDriftPolicy(self.on_drift)
 
-    def live_hash(self, fn: Any) -> str:
-        """The source hash of `fn`, computed at most once per ledger.
+    def live_hash(self, fn: Any, payload_type: type | None = None) -> str:
+        """The source hash of `fn` and its payload class, computed at most once per
+        ledger.
 
         The expensive part of a drift check — `inspect.getsource` and a SHA-256 —
-        depends only on the callable, so it is memoised. The *comparison* stays
+        depends only on those two, so it is memoised. The *comparison* stays
         per registration, because two registrations may legitimately share a
         function while storing different hashes.
         """
-        cached = self._hashes.get(fn)
+        key = (fn, payload_type)
+        cached = self._hashes.get(key)
         if cached is None:
-            cached = hash_function_source(fn)
-            self._hashes[fn] = cached
+            cached = hash_function_source(fn, payload_type)
+            self._hashes[key] = cached
         return cached
 
-    def check(self, *, kind: str, name: str, stored_hash: str, fn: Any) -> bool:
+    def check(
+        self,
+        *,
+        kind: str,
+        name: str,
+        stored_hash: str,
+        fn: Any,
+        payload_type: type | None = None,
+    ) -> bool:
         """Compare `fn`'s live source hash against the hash stored for it.
 
         Returns whether this rule has drifted (whether or not it was reported —
@@ -127,7 +137,7 @@ class DriftLedger:
             # different format, not a different handler. Re-recorded at the next
             # registration, so nothing to report.
             return False
-        if self.live_hash(fn) == stored_hash:
+        if self.live_hash(fn, payload_type) == stored_hash:
             return False
         key = (kind, name, stored_hash)
         if key in self._reported:
@@ -135,7 +145,7 @@ class DriftLedger:
         self._reported.add(key)
         message = (
             f"RAKAIA_DRIFT {kind}={name!r} stored={stored_hash[:12]} "
-            f"current={self.live_hash(fn)[:12]}"
+            f"current={self.live_hash(fn, payload_type)[:12]}"
         )
         if OnDriftPolicy(self.on_drift) is OnDriftPolicy.RAISE:
             raise HandlerDriftError(message)

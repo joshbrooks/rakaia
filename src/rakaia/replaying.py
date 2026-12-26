@@ -70,6 +70,7 @@ from .effects import (
     transition_payload,
 )
 from .errors import RakaiaError
+from .payloads import PayloadMismatchError, decode_payload
 from .protocols import ProjectionReader, ReadableStore
 from .registry import (
     HandlerRegistry,
@@ -427,10 +428,16 @@ def _dispatch_event(
             name=version.name,
             stored_hash=version.hash_to_check,
             fn=version.fn,
+            payload_type=version.payload_type,
         )
-        all_effects.extend(
-            _call_handler(version, upcasted, ctx.reader, ctx.undeclared_warned)
-        )
+        try:
+            effects = _call_handler(
+                version, upcasted, ctx.reader, ctx.undeclared_warned
+            )
+        except PayloadMismatchError as exc:
+            exc.add_note(f"handler {version.name!r}, {match_str!r} at seq={seq}")
+            raise
+        all_effects.extend(effects)
     if ctx.track_touched:
         _record_touched(
             ctx, [e for e in all_effects if not isinstance(e, ExternalEffect)]
@@ -694,10 +701,14 @@ def merge_replay(
 
 def _call_handler(
     version: HandlerVersion,
-    event: dict,
+    event: Any,
     reader: ProjectionReader | None,
     warned: set[tuple[str, str, str]] | None = None,
 ) -> list[AnyEffect]:
+    # Here and no earlier: routing and upcasters work on the dict, and two versions of
+    # one handler may declare different classes.
+    if version.payload_type is not None:
+        event = decode_payload(version.payload_type, event)
     # Stage > 0 handlers take (event, reader); stage 0 takes (event).
     checked = (
         CheckedReader(reader, version.reads)

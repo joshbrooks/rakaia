@@ -32,9 +32,11 @@ import sysconfig
 import textwrap
 import types
 import uuid
-from dataclasses import dataclass, is_dataclass
+from dataclasses import MISSING, dataclass, fields, is_dataclass
 from pathlib import Path
 from typing import Any
+
+from .payloads import payload_classes, payload_shape
 
 FINGERPRINT_PREFIX = "v2:"
 """Fingerprints before 0.10 were a bare SHA-256 of the handler's own source."""
@@ -296,6 +298,37 @@ class _Reach:
         else:
             self.impure.append(f"{label}: {type(value).__name__} instance")
 
+    def payload_class(self, cls: type) -> None:
+        """One dataclass or enum of a handler's payload.
+
+        Covered: its source and its parents', the types and enum values in force, its
+        defaults, and what ``__post_init__`` reaches. An installed class adds only its
+        name, because an upgrade changes it rather than an edit.
+        """
+        label = f"<payload> {cls.__qualname__}"
+        if _is_library(cls.__module__, None):
+            self.parts.append((label, "installed"))
+            return
+        self.parts.append((label, "\n".join(payload_shape(cls))))
+        for base in cls.__mro__:
+            if _is_library(base.__module__, None):
+                continue
+            source = _source_of(base)
+            if source is None:
+                self.impure.append(
+                    f"<payload> {base.__qualname__}: no source available"
+                )
+            else:
+                self.parts.append((f"{label} {base.__qualname__}", source))
+            post_init = vars(base).get("__post_init__")
+            if post_init is not None:
+                self.function(f"{label} {base.__qualname__}.__post_init__", post_init)
+        if is_dataclass(cls):
+            for f in fields(cls):
+                for default in (f.default, f.default_factory):
+                    if default is not MISSING:
+                        self.value(f"{label}.{f.name} default", default)
+
     def _class(self, label: str, cls: type) -> None:
         """A class is fine when only its definition matters.
 
@@ -324,8 +357,11 @@ class _Reach:
         self.impure.append(f"{label}: class {cls.__qualname__}")
 
 
-def fingerprint_handler(fn: Any) -> Fingerprint:
+def fingerprint_handler(fn: Any, payload_type: type | None = None) -> Fingerprint:
     """The fingerprint of `fn` and whatever it reaches, plus what it could not cover.
+
+    `payload_type` is the dataclass the handler is given. The body need never name it,
+    so it is covered separately, with every dataclass and enum among its fields. Without one, the digest is what it always was.
 
     The digest hashes the dedented source of `fn` and of every plain function it
     reaches, and the value of every constant it reads, ordered by the name each
@@ -346,6 +382,9 @@ def fingerprint_handler(fn: Any) -> Fingerprint:
         ) from exc
     reach = _Reach()
     reach.function("<handler>", fn)
+    if payload_type is not None:
+        for cls in payload_classes(payload_type):
+            reach.payload_class(cls)
     digest = hashlib.sha256()
     for label, text in sorted(reach.parts):
         digest.update(f"{label}\0{text}\0".encode())
@@ -354,6 +393,6 @@ def fingerprint_handler(fn: Any) -> Fingerprint:
     )
 
 
-def hash_function_source(fn: Any) -> str:
+def hash_function_source(fn: Any, payload_type: type | None = None) -> str:
     """The fingerprint digest of `fn` (see `fingerprint_handler`)."""
-    return fingerprint_handler(fn).digest
+    return fingerprint_handler(fn, payload_type).digest
