@@ -62,6 +62,7 @@ Imported from `rakaia`:
   ignored; a missing or wrong one raises `PayloadMismatchError`, naming the field only.
   `payload_type=cls` on `register_handler` / `register_simple` gives the handler an
   instance, built after upcasting and routing; an edit to the class is drift.
+  `append_event` and `fold_events` (`django_rakaia`) take an instance in place of a dict.
 
 # Demonstrated by
 

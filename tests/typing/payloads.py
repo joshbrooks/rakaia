@@ -8,6 +8,7 @@ error, and stops being accepted as soon as it is not.
 from dataclasses import dataclass
 from typing import Any, assert_type
 
+from django_rakaia import DjangoStreamStore, append_event
 from rakaia import (
     ProjectionReader,
     Upsert,
@@ -51,3 +52,10 @@ def returns_a_row(event: OrderPlaced) -> dict[str, Any]:
 
 
 assert_type(decode_payload(OrderPlaced, {"order_id": "a"}), OrderPlaced)
+
+
+def an_app_may_append_either(store: DjangoStreamStore) -> None:
+    append_event(store, "orders", OrderPlaced("a"), label="placed")
+    append_event(store, "orders", {"order_id": "a"}, label="placed")
+    append_event(store, "orders", OrderPlaced, label="x")  # pyright: ignore[reportArgumentType]
+    append_event(store, "orders", "text", label="x")  # pyright: ignore[reportArgumentType]

@@ -1,7 +1,7 @@
 # ADR 0011 — An event can be read as a dataclass
 
 - **Status:** Accepted (Josh, 2026-12-26: opt-in, standard library only, extra fields
-  ignored). The conversion and `payload_type=` on handlers are built.
+  ignored). Built.
 - **Date:** 2026-12-26
 - **Deciders:** rakaia maintainers
 - **Related:** [ADR 0002](./0002-framework-vs-protocol-server-boundary.md) (the core has
@@ -66,6 +66,8 @@ drift detection. A default that is itself an object warns at registration.
 
 ## Consequences
 
+- Writing an instance stores the fields of its class and nothing else, so a class that is
+  appended must include the field its handlers route on.
 - The conversion runs before the handler does. A handler that skips events with an `if`
   in its body cannot declare a class on a stream of mixed events; route with `match_field`.
 - A timezone is kept as its offset, so a `ZoneInfo` name does not survive a round trip.

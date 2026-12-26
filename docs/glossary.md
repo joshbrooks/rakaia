@@ -220,7 +220,8 @@ everyday one. → *[history read-model](history-read-model.md#recovering-the-pea
 
 A **pure** function that turns one event into one or more [Effects](#effect). It
 performs no database writes itself and has no side effects — which is exactly
-what makes replay safe, repeatable, and testable.
+what makes replay safe, repeatable, and testable. It is given the event as a dict, or as
+a frozen dataclass when it is registered with one (`payload_type=`).
 
 _Avoid_: listener, callback, processor, reducer (a reducer is a stage aggregate,
 not a per-event handler).

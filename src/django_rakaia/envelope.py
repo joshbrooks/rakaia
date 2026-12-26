@@ -27,16 +27,21 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from typing import Any
+from dataclasses import is_dataclass
+from typing import TYPE_CHECKING, Any
 
 from django.core.serializers.json import DjangoJSONEncoder
 
 from rakaia import AppendOptions, AppendResult
 from rakaia.effects import Executor
+from rakaia.payloads import encode_payload
 from rakaia.protocols import ProjectionReader, WritableStore
 from rakaia.registry import HandlerRegistry
 from rakaia.replaying import replay_messages
 from rakaia.types import Offset, StreamMessage
+
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
 
 #: The in-memory stream path a live fold replays through.
 #:
@@ -54,10 +59,21 @@ from rakaia.types import Offset, StreamMessage
 SCRATCH_PATH = "_scratch/fold"
 
 
+def _event_bytes(payload: dict[str, Any] | DataclassInstance) -> bytes:
+    """The stored form of an event given as a dict or as a frozen dataclass.
+
+    A dataclass goes through `encode_payload`, because `DjangoJSONEncoder` cuts a
+    `datetime` to milliseconds and the handler would read back a different value.
+    """
+    if is_dataclass(payload):
+        payload = encode_payload(payload)
+    return json.dumps(payload, cls=DjangoJSONEncoder).encode("utf-8")
+
+
 def append_event(
     store: WritableStore,
     stream_path: str,
-    payload: dict[str, Any],
+    payload: dict[str, Any] | DataclassInstance,
     *,
     label: str,
     actor: Any = None,
@@ -73,7 +89,11 @@ def append_event(
 
     The envelope, fixed so every call site produces the same shape:
 
-    * the payload is JSON-encoded with `DjangoJSONEncoder`, so a `UUID`,
+    * the payload is a dict, or a frozen dataclass, which `encode_payload` turns into
+      one: a value that does not fit its field raises `PayloadMismatchError` before
+      anything is written. Only its fields are stored, so it needs the one your handlers
+      route on (``match_field``), or none of them will see the event;
+    * a dict is JSON-encoded with `DjangoJSONEncoder`, so a `UUID`,
       `datetime` or `Decimal` survives the trip rather than raising `TypeError`
       at insert time;
     * an ``actor`` is recorded under ``user`` — the key
@@ -89,7 +109,7 @@ def append_event(
       ``user``; ``tags`` and ``correlation_id`` go to `AppendOptions` unchanged,
       so an invalid one raises `ValueError` before anything is written.
 
-    The payload is encoded as `rakaia.seed_stream` encodes it, handed the
+    A dict is encoded as `rakaia.seed_stream` encodes it, handed the
     Django encoder. This calls the store itself rather than `seed_stream` only
     because `seed_stream` returns the store, and a caller here needs the result.
 
@@ -108,16 +128,17 @@ def append_event(
         tags=tuple(tags),
         correlation_id=correlation_id,
     )
+    data = _event_bytes(payload)
     store.create(stream_path)
     return store.append(
         stream_path,
-        json.dumps(payload, cls=DjangoJSONEncoder).encode("utf-8"),
+        data,
         options,
     )
 
 
 def fold_events(
-    events: Sequence[dict[str, Any]],
+    events: Sequence[dict[str, Any] | DataclassInstance],
     registry: HandlerRegistry,
     *,
     reader: ProjectionReader | None = None,
@@ -127,6 +148,8 @@ def fold_events(
     start_seq: int,
 ) -> None:
     """Project ``events`` now, through the handlers a replay would use.
+
+    Each is a dict or a frozen dataclass, as `append_event` takes.
 
     Encodes ``events`` as messages, in list order, and replays them through
     ``registry`` with `replay_messages` — staged, and reader-bound when ``reader``
@@ -165,7 +188,7 @@ def fold_events(
     # this list and are never read.
     messages = [
         StreamMessage(
-            data=json.dumps(event, cls=DjangoJSONEncoder).encode("utf-8"),
+            data=_event_bytes(event),
             offset=Offset(str(index)),
             timestamp=0.0,
             label=label,
