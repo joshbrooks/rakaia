@@ -26,7 +26,8 @@ Imported from `rakaia`:
   (`model_label`, `lookup` — both required): `Upsert(…, defaults, produces)`,
   `Update(…, defaults)`, `Delete(…, spare)`, `Retire(…, patch, spare,
   transition)`. `Effect` is the union of the four; `AnyEffect` also admits
-  `ExternalEffect`.
+  `ExternalEffect`. `HandlerResult` is what a handler or reducer returns: an
+  `AnyEffect`, an iterable of them, or `None`.
 * `Exclude(lookup)` / `SpareKeys(keys)` — the two shapes a `Delete`'s single
   `spare` field can take (a `Retire` takes only `SpareKeys`).
 * `Transition(kind, key_fields)` — a `Retire`'s opt-in per-flip notification

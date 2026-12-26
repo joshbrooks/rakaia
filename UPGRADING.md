@@ -39,6 +39,15 @@ so there is nothing to do unless you run mypy or pyright over code that calls th
 - `create` on the store protocols returns `object`. If you used its result, annotate
   the concrete store, or call `get(path)`, which `StreamServerStore` has.
 - `create_app` and `get_asgi_app` return an ASGI application type.
+- A handler or reducer that returns something other than a `HandlerResult` (an effect,
+  an iterable of effects, or `None`) is reported where it is registered. So is a correct
+  one annotated with something wider, such as `object` or `RowEffect`: annotate it
+  `Effect`, or `AnyEffect` if it can return an `ExternalEffect`.
+- A decorated handler keeps its own return type, where calling it used to give `Any`. A
+  test that reads `handler(event).lookup` from one declared `-> Effect | None` must check
+  for `None` first, or declare the exact effect it returns.
+- Calling `fn` on a `HandlerVersion` or `ReducerVersion` gives a `HandlerResult`, which
+  may be one effect, several or `None`; check which before looping over it.
 
 ---
 

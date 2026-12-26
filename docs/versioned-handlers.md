@@ -39,7 +39,7 @@ New to these words? Each is defined in plain language in the
 
 | Term            | Meaning                                                                                       |
 |-----------------|-----------------------------------------------------------------------------------------------|
-| **Handler**     | Pure function `event -> Effect | list[Effect]`. No I/O.                                       |
+| **Handler**     | Pure function from an event to an effect, several effects or `None`. No I/O.                  |
 | **Version**     | One registered handler is one version. Multiple versions of the same handler-name are layered |
 |                 | by sequence range; the dispatcher picks the one whose `[from, to)` covers the event's seq.    |
 | **Effect**      | Frozen dataclass describing one database side-effect — `Upsert`, `Update`, `Delete` or `Retire`. |

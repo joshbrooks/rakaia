@@ -91,6 +91,7 @@ if TYPE_CHECKING:
         Exclude,
         Executor,
         ExternalEffect,
+        HandlerResult,
         Ref,
         RefResolver,
         Retire,
@@ -319,6 +320,7 @@ _EXPORTS: dict[str, str] = {
     # Versioned handlers — effects
     "Effect": "rakaia.effects",
     "AnyEffect": "rakaia.effects",
+    "HandlerResult": "rakaia.effects",
     "RowEffect": "rakaia.effects",
     "Upsert": "rakaia.effects",
     "Update": "rakaia.effects",
@@ -496,6 +498,7 @@ __all__ = [
     "HandlerGapError",
     "HandlerOverlapError",
     "HandlerRegistry",
+    "HandlerResult",
     "HandlerVersion",
     "ImpureHandlerError",
     "ImpureHandlerWarning",

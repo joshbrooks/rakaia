@@ -63,6 +63,7 @@ from .effects import (
     Effect,
     Executor,
     ExternalEffect,
+    HandlerResult,
     Retire,
     Update,
     Upsert,
@@ -727,10 +728,10 @@ def _call_handler(
     return effects
 
 
-def _normalize_effects(result: object) -> list[AnyEffect]:
+def _normalize_effects(result: HandlerResult) -> list[AnyEffect]:
     """Coerce a handler/reducer return (None | one effect | iterable) to a list."""
     if result is None:
         return []
     if isinstance(result, (Upsert, Update, Delete, Retire, ExternalEffect)):
         return [result]
-    return list(result)  # type: ignore[arg-type]
+    return list(result)

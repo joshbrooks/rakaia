@@ -19,7 +19,7 @@ import inspect
 import warnings
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
-from typing import Any, ClassVar
+from typing import Any, ClassVar, TypeVar
 
 from .declared_tables import canonical_tables
 
@@ -27,6 +27,7 @@ from .declared_tables import canonical_tables
 # callers import it from.
 from .drift import DriftLedger
 from .drift import HandlerDriftError as HandlerDriftError
+from .effects import HandlerResult
 from .errors import RakaiaError
 from .protocols import WritableStore
 from .registration_log import RegistrationLog
@@ -357,8 +358,8 @@ class HandlerVersion(_MetaStreamRecord):
     effective_to: int | None
     """Exclusive upper bound on stream sequence. None = currently active."""
 
-    fn: Callable[..., Any]
-    """The handler callable. event -> Effect | list[Effect]."""
+    fn: Callable[..., HandlerResult]
+    """The handler callable: ``event -> HandlerResult``, or ``event, reader -> ...``."""
 
     dotted_path: str
     """fn.__module__ + '.' + fn.__qualname__ — *where the logic is*, taken from
@@ -453,9 +454,9 @@ class ReducerVersion(_MetaStreamRecord):
     stage: int
     """The stage this reducer runs in (after that stage's event handlers)."""
 
-    fn: Callable[..., Any]
+    fn: Callable[..., HandlerResult]
     """The reducer callable: ``reader -> ...`` or ``reader, touched -> ...``,
-    returning ``Effect | list[Effect] | None``."""
+    returning a `HandlerResult`."""
 
     dotted_path: str
     source_hash: str
@@ -571,7 +572,7 @@ class HandlerRegistry(_LogBackedRegistry):
         self,
         name: str,
         event_match: str | Iterable[str],
-        fn: Callable[..., Any],
+        fn: Callable[..., HandlerResult],
         effective_from: int,
         effective_to: int | None = None,
         *,
@@ -682,7 +683,7 @@ class HandlerRegistry(_LogBackedRegistry):
         self,
         name: str,
         stage: int,
-        fn: Callable[..., Any],
+        fn: Callable[..., HandlerResult],
     ) -> ReducerVersion:
         """Register a per-stage reduce step (runs once at `stage`, `fn(reader)`).
 
@@ -1162,6 +1163,11 @@ def upcast(
     return target.upcast_to_current(event, event_match, drift=drift)
 
 
+#: The decorated function, returned unchanged, so it keeps its own type.
+_HandlerT = TypeVar("_HandlerT", bound=Callable[..., HandlerResult])
+_UpcasterT = TypeVar("_UpcasterT", bound=Callable[[dict[str, Any]], dict[str, Any]])
+
+
 def register_handler(
     name: str,
     event_match: str | Iterable[str],
@@ -1173,7 +1179,7 @@ def register_handler(
     registry: HandlerRegistry | None = None,
     reads: str | Iterable[str] | None = None,
     writes: str | Iterable[str] | None = None,
-) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+) -> Callable[[_HandlerT], _HandlerT]:
     """
     Decorator that registers a handler version with the default registry.
 
@@ -1211,7 +1217,7 @@ def register_handler(
     """
     target = registry if registry is not None else _default_registry
 
-    def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
+    def decorator(fn: _HandlerT) -> _HandlerT:
         target.register(
             name=name,
             event_match=event_match,
@@ -1237,7 +1243,7 @@ def register_simple(
     registry: HandlerRegistry | None = None,
     reads: str | Iterable[str] | None = None,
     writes: str | Iterable[str] | None = None,
-) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+) -> Callable[[_HandlerT], _HandlerT]:
     """Register an always-on handler — the common "just project" case.
 
     Shorthand for ``register_handler(name, event_match, effective_from=0,
@@ -1270,7 +1276,7 @@ def register_reducer(
     stage: int,
     *,
     registry: HandlerRegistry | None = None,
-) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+) -> Callable[[_HandlerT], _HandlerT]:
     """
     Decorator that registers a per-stage reduce step with the default registry.
 
@@ -1302,7 +1308,7 @@ def register_reducer(
     """
     target = registry if registry is not None else _default_registry
 
-    def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
+    def decorator(fn: _HandlerT) -> _HandlerT:
         target.register_reducer(name=name, stage=stage, fn=fn)
         return fn
 
@@ -1315,10 +1321,7 @@ def register_upcaster(
     *,
     match_field: str | None = None,
     registry: UpcasterRegistry | None = None,
-) -> Callable[
-    [Callable[[dict[str, Any]], dict[str, Any]]],
-    Callable[[dict[str, Any]], dict[str, Any]],
-]:
+) -> Callable[[_UpcasterT], _UpcasterT]:
     """
     Decorator that registers an upcaster from `from_version` to `from_version+1`.
 
@@ -1347,9 +1350,7 @@ def register_upcaster(
     """
     target = registry if registry is not None else _default_upcaster_registry
 
-    def decorator(
-        fn: Callable[[dict[str, Any]], dict[str, Any]],
-    ) -> Callable[[dict[str, Any]], dict[str, Any]]:
+    def decorator(fn: _UpcasterT) -> _UpcasterT:
         target.register(
             event_match=event_match,
             from_version=from_version,

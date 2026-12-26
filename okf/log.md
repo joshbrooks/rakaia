@@ -1,5 +1,10 @@
 # Directory Update Log
 
+## 2026-12-26
+
+* **Update**: [Effects & executors](concepts/effects-and-executors.md) — `HandlerResult`,
+  the type of what a handler or reducer returns.
+
 ## 2026-12-21
 
 * **Update**: [Protocol & streams](concepts/protocol-and-streams.md) — `expected_count`

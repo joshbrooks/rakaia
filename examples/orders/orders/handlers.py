@@ -137,7 +137,7 @@ def order_loyalty(event: dict) -> Effect | None:
     effective_from=0,
     effective_to=None,
 )
-def order_receipt(event: dict) -> Effect | None:
+def order_receipt(event: dict) -> ExternalEffect | None:
     if _is_bonus(event) or event.get("status") != "PAID":
         return None
     return ExternalEffect(
