@@ -93,6 +93,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "check_order",
         "OrderReport",
         "OrderFinding",
+        "FindingKind",
         "fold_events",
         "project_latest",
     ),

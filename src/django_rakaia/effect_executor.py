@@ -165,9 +165,9 @@ class DjangoExecutor:
     def _upsert(self, eff: Upsert) -> tuple[Any, UpsertOutcome]:
         """Apply one upsert; return the row and how it resolved.
 
-        The outcome is `"created"`, `"written"` or `"skipped"` — see
+        The outcome is an `UpsertOutcome` — see
         :class:`ApplyReport` for what the three mean. Only the `skip_unchanged`
-        path can report `"skipped"`; `update_or_create` always writes.
+        path can report `SKIPPED`; `update_or_create` always writes.
         """
         model = apps.get_model(eff.model_label)
         defaults = eff.defaults or {}
@@ -175,7 +175,9 @@ class DjangoExecutor:
             obj, was_created = self._manager(model).update_or_create(
                 **eff.lookup, defaults=defaults
             )
-            return obj, ("created" if was_created else "written")
+            return obj, (
+                UpsertOutcome.CREATED if was_created else UpsertOutcome.WRITTEN
+            )
         return self._upsert_skip_unchanged(model, eff.lookup, defaults)
 
     def _update_run(self, resolved: list[Update]) -> None:
@@ -335,7 +337,7 @@ class DjangoExecutor:
             # isn't a concrete field assignment.
             params = {k: v for k, v in lookup.items() if "__" not in k}
             params.update(defaults)
-            return self._manager(model).create(**params), "created"
+            return self._manager(model).create(**params), UpsertOutcome.CREATED
         # Compare through the field's canonical form, not raw ``!=``: the log can
         # carry a representation the column would round or re-type (a JSON float
         # for a DecimalField, a UUID string for a UUIDField). Same
@@ -348,11 +350,14 @@ class DjangoExecutor:
             != canonical_value(model, k, v, self._normalizers)
         }
         if not changed:
-            return row, "skipped"  # nothing to write — skip the UPDATE entirely
+            return (
+                row,
+                UpsertOutcome.SKIPPED,
+            )  # nothing to write — skip the UPDATE entirely
         for field, value in changed.items():
             setattr(row, field, value)
         row.save(using=self._using, update_fields=list(changed))
-        return row, "written"
+        return row, UpsertOutcome.WRITTEN
 
     @staticmethod
     def _spare(qs: Any, spare_keys: list[dict[str, Any]] | None) -> Any:

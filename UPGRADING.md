@@ -26,6 +26,28 @@ result as `AppendResult(message=stored[-1] if stored else None, messages=tuple(s
 ...)`; [Write your own store](docs/write-your-own-store.md) shows it. Nothing else
 changes for such a store, and nothing changes for a caller of the three built-in ones.
 
+## A misspelt `on_error` or `on_drift` now raises
+
+`consume`, `Consumer.run` and the Django consumer raise `ValueError` for an `on_error`
+that is not `"skip"` or `"halt"`; anything else used to act as `"skip"`. The replay
+functions do the same for an `on_drift` that is not `"warn"` or `"raise"`; anything else
+used to act as `"warn"`. If yours now raises, correct the spelling. A consumer that ran
+with a misspelt `"halt"` may have passed over events: look for `failed` records in its
+outcome store.
+
+An `upsert` function given to `apply_effects` must return `"created"`, `"written"` or
+`"skipped"`, as text or as an `UpsertOutcome`.
+
+## The fixed choices are enums, not `Literal` types
+
+`PollStatus`, `OnErrorPolicy`, `OnDriftPolicy` and `UpsertOutcome` are `StrEnum`s, and so
+is `OrderFinding.kind`. Comparing with plain text, printing and JSON are unchanged, but
+code that insists on an exact `str` needs `str(status)`: putting a poll status into the
+`params` or `reasons` of an `Outcome` raises without it, and so does PyYAML's
+`safe_dump`. `repr()` now shows the member, and `typing.get_args(PollStatus)` is empty, so
+use `list(PollStatus)`. A type checker rejects plain text where one is the declared type
+of your own variable or argument.
+
 ## A type checker may report calls it used to let through
 
 Several public signatures accepted or returned anything and now name a type. Nothing changes at runtime,

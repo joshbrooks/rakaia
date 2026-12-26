@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Any, Literal
 
 from .errors import RakaiaError
@@ -40,8 +41,15 @@ from .source_hash import hash_function_source, is_legacy_hash
 # operators already filter on.
 _log = logging.getLogger("rakaia.replay")
 
-OnDriftPolicy = Literal["warn", "raise"]
-"""What to do when a rule's source no longer matches its registered hash."""
+
+class OnDriftPolicy(StrEnum):
+    """What to do when a rule's source no longer matches its registered hash.
+
+    The plain text is accepted wherever this is, and anything else is refused.
+    """
+
+    WARN = "warn"
+    RAISE = "raise"
 
 
 class HandlerDriftError(RakaiaError):
@@ -59,7 +67,7 @@ class DriftLedger:
     branch — so the three cannot drift apart from each other.
     """
 
-    on_drift: OnDriftPolicy = "warn"
+    on_drift: OnDriftPolicy | Literal["warn", "raise"] = OnDriftPolicy.WARN
 
     warnings: list[str] = field(default_factory=list)
     """The `RAKAIA_DRIFT` lines emitted, one per drifted registration."""
@@ -87,6 +95,10 @@ class DriftLedger:
     _reported: set[tuple[str, str, str]] = field(
         default_factory=set, repr=False, init=False
     )
+
+    def __post_init__(self) -> None:
+        # A misspelt policy would otherwise act as "warn".
+        self.on_drift = OnDriftPolicy(self.on_drift)
 
     def live_hash(self, fn: Any) -> str:
         """The source hash of `fn`, computed at most once per ledger.
@@ -125,7 +137,7 @@ class DriftLedger:
             f"RAKAIA_DRIFT {kind}={name!r} stored={stored_hash[:12]} "
             f"current={self.live_hash(fn)[:12]}"
         )
-        if self.on_drift == "raise":
+        if OnDriftPolicy(self.on_drift) is OnDriftPolicy.RAISE:
             raise HandlerDriftError(message)
         if name not in self.drifted:
             self.drifted.append(name)

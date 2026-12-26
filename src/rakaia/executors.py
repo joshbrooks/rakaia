@@ -107,7 +107,7 @@ def _pretend_upsert(eff: Upsert) -> tuple[UpsertOutcome, RowAccessor]:
     """An upsert onto an empty table: the row is created, and a `Ref` to it
     reads back what the upsert itself wrote (``None`` for anything else)."""
     written = {**eff.lookup, **(eff.defaults or {})}
-    return "created", lambda field: written.get(field)
+    return UpsertOutcome.CREATED, lambda field: written.get(field)
 
 
 def _pretend_retire(eff: Retire) -> list[dict[str, Any]]:
@@ -248,9 +248,9 @@ class InMemoryProjections:
         )
 
     def _upsert(self, eff: Upsert) -> tuple[UpsertOutcome, RowAccessor]:
-        """Apply one upsert; return `"created"` or `"written"`, and the row.
+        """Apply one upsert; return `CREATED` or `WRITTEN`, and the row.
 
-        Never `"skipped"` — that outcome belongs to `skip_unchanged`, which this
+        Never `SKIPPED` — that outcome belongs to `skip_unchanged`, which this
         executor does not implement (it holds no columns to compare against).
         """
         label = eff.model_label
@@ -263,7 +263,7 @@ class InMemoryProjections:
         if existing:
             row = existing[0]
             row.update(eff.defaults or {})
-            outcome = "written"
+            outcome = UpsertOutcome.WRITTEN
         else:
             # Mirror update_or_create's create path: the lookup's concrete field
             # assignments plus defaults, dropping any operator lookup.
@@ -272,7 +272,7 @@ class InMemoryProjections:
             row.update(eff.defaults or {})
             self._table(label)[self._next_pk] = row
             self._next_pk += 1
-            outcome = "created"
+            outcome = UpsertOutcome.CREATED
         # What a sibling's Ref reads: this row's pk, or any other column.
         return (
             outcome,

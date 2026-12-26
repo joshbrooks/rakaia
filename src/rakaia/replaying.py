@@ -44,7 +44,7 @@ import inspect
 import warnings
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 
 from .batching import _drain, _StageBuffer
 from .declared_tables import CheckedReader, UndeclaredTableWarning, undeclared_writes
@@ -225,7 +225,7 @@ def build_pipeline(
     upcaster_registry: UpcasterRegistry | None,
     executor: Executor,
     reader: ProjectionReader | None,
-    on_drift: OnDriftPolicy,
+    on_drift: OnDriftPolicy | Literal["warn", "raise"],
 ) -> _ReplayCtx:
     """Assemble everything a replay needs that does not depend on its event source.
 
@@ -467,7 +467,7 @@ def replay(
     start_seq: int = 0,
     end_seq: int | None = None,
     event_match: str | None = None,
-    on_drift: OnDriftPolicy = "warn",
+    on_drift: OnDriftPolicy | Literal["warn", "raise"] = OnDriftPolicy.WARN,
     reader: ProjectionReader | None = None,
 ) -> ReplayResult:
     """
@@ -535,7 +535,7 @@ def replay_messages(
     handler_registry: HandlerRegistry | None = None,
     upcaster_registry: UpcasterRegistry | None = None,
     event_match: str | None = None,
-    on_drift: OnDriftPolicy = "warn",
+    on_drift: OnDriftPolicy | Literal["warn", "raise"] = OnDriftPolicy.WARN,
     reader: ProjectionReader | None = None,
 ) -> ReplayResult:
     """Run `messages` through the handlers, numbering the first ``first_seq``.
@@ -588,7 +588,7 @@ def merge_replay(
     handler_registry: HandlerRegistry | None = None,
     upcaster_registry: UpcasterRegistry | None = None,
     event_match: str | None = None,
-    on_drift: OnDriftPolicy = "warn",
+    on_drift: OnDriftPolicy | Literal["warn", "raise"] = OnDriftPolicy.WARN,
     reader: ProjectionReader | None = None,
 ) -> ReplayResult:
     """

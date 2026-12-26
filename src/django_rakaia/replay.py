@@ -21,6 +21,8 @@ runs the stream's handlers on just that event, in the same transaction.
 
 from __future__ import annotations
 
+from typing import Literal
+
 from django.db import transaction
 
 from rakaia.effects import Executor
@@ -50,7 +52,7 @@ def replay_stream(
     start_seq: int = 0,
     end_seq: int | None = None,
     event_match: str | None = None,
-    on_drift: OnDriftPolicy = "warn",
+    on_drift: OnDriftPolicy | Literal["warn", "raise"] = OnDriftPolicy.WARN,
     store: ReadableStore | None = None,
 ) -> ReplayResult:
     """Replay ``stream_path`` through the Django executor + reader by default.
@@ -83,7 +85,7 @@ def append_and_project(
     handler_registry: HandlerRegistry | None = None,
     upcaster_registry: UpcasterRegistry | None = None,
     event_match: str | None = None,
-    on_drift: OnDriftPolicy = "warn",
+    on_drift: OnDriftPolicy | Literal["warn", "raise"] = OnDriftPolicy.WARN,
 ) -> tuple[AppendResult, ReplayResult]:
     """Append `data` to `stream_path` and run its handlers on that event, in one
     transaction on the store's database alias.
