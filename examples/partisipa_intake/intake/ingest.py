@@ -19,7 +19,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from rakaia.outcomes import Outcome
+from rakaia.outcomes import Outcome, OutcomeStatus, Stage
 from rakaia.protocols import OutcomeStore
 
 from .gate import check_row
@@ -74,8 +74,8 @@ def submit_form(
                 # to name and nothing for a replay to find.
                 offset=None,
                 sequence_key=form["key"],
-                stage="append",
-                status="refused",
+                stage=Stage.APPEND,
+                status=OutcomeStatus.REFUSED,
                 reasons=reasons,
                 params={"form": form["key"], "reported": str(row.get("percent"))},
             )

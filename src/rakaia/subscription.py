@@ -41,7 +41,7 @@ from typing import Literal
 
 from .errors import EXCEPTION_TYPE_KEY, UNHANDLED, RakaiaError
 from .offsets import after as offsets_after
-from .outcomes import Outcome
+from .outcomes import Outcome, OutcomeStatus, Stage
 from .protocols import CursorStore, OutcomeStore, ReportsGeneration
 from .types import StreamMessage
 
@@ -456,8 +456,8 @@ def consume(
                     sequence_key=sequence_of(message),
                     # It is in the log and it was not applied, so a replay
                     # recovers it — the first row of ADR 0007's recovery table.
-                    stage="project",
-                    status="failed",
+                    stage=Stage.PROJECT,
+                    status=OutcomeStatus.FAILED,
                     reasons=(code,),
                     # Only for what rakaia cannot name. A class name is not a
                     # promised code — it moves when the class is renamed — so

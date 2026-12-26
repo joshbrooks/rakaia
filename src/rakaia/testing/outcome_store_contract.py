@@ -30,29 +30,29 @@ records why one cannot exist when success leaves no trace.
 
 from __future__ import annotations
 
-from rakaia.outcomes import Outcome
+from rakaia.outcomes import Outcome, OutcomeStatus, Stage
 
 
 def project(offset: str, *, consumer: str = "c", path: str = "s", **kw) -> Outcome:
     """A projection-stage outcome, the common case in these tests."""
     kw.setdefault("sequence_key", "seq")
-    kw.setdefault("status", "failed")
+    kw.setdefault("status", OutcomeStatus.FAILED)
     kw.setdefault("subject", offset)
     return Outcome(
-        consumer=consumer, stream_path=path, offset=offset, stage="project", **kw
+        consumer=consumer, stream_path=path, offset=offset, stage=Stage.PROJECT, **kw
     )
 
 
 def refused(subject: str, *, consumer: str = "c", path: str = "s", **kw) -> Outcome:
     """An append-stage refusal — no offset, because it never reached the log."""
     kw.setdefault("sequence_key", subject)
-    kw.setdefault("status", "refused")
+    kw.setdefault("status", OutcomeStatus.REFUSED)
     return Outcome(
         consumer=consumer,
         stream_path=path,
         offset=None,
         subject=subject,
-        stage="append",
+        stage=Stage.APPEND,
         **kw,
     )
 
