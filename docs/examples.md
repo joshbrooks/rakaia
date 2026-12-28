@@ -225,6 +225,10 @@ No example exercises these yet — a good place to contribute a demo:
   contract suite `rakaia/testing/tagged_reads_contract.py` proves it.
 - Declared tables (`register(..., reads=…, writes=…)`, `UndeclaredTableWarning`):
   no example declares them yet; `tests/test_rakaia/test_declared_tables.py` proves them.
+- `AppendOptions(expected_count=…)` and `ExpectedCountMismatch` (refusing an append
+  decided from a stale read): no example covers it;
+  `tests/test_django_rakaia/test_server_store_contract.py` and `test_locking.py` beside
+  it prove it.
 - `StampedOffsetStore` and `OffsetGone` (offsets that answer 410 after a rebuild
   or a restore): no example serves one yet; `tests/test_rakaia/test_stamped_offsets.py`
   proves them.

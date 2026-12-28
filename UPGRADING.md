@@ -15,7 +15,7 @@ ones you are crossing.
 
 ---
 
-# Unreleased
+# 0.17.0
 
 ## A store you wrote yourself must fill `AppendResult.messages`
 
