@@ -54,6 +54,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "WritableStore",
         "StreamServerStore",
         "TaggedReads",
+        "ReportsCreated",
         "ReportsGeneration",
         "ReportsSeq",
         "AdoptsGeneration",

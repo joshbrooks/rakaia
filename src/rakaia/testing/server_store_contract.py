@@ -32,7 +32,7 @@ import inspect
 import json
 
 from rakaia.live_read import LiveRead
-from rakaia.protocols import ListsStreams, StreamServerStore
+from rakaia.protocols import ListsStreams, ReportsCreated, StreamServerStore
 from rakaia.types import (
     AppendOptions,
     ContentTypeMismatch,
@@ -70,6 +70,11 @@ async def _wait_for_messages(
     if page.messages:
         return page.messages, False, False
     return [], not page.stream.closed, page.stream.closed
+
+
+def _needs_get_or_create(store: object) -> None:
+    if not isinstance(store, ReportsCreated):
+        pytest.skip("the store does not report whether a create made the stream")
 
 
 def _protocol_methods() -> list[str]:
@@ -1028,6 +1033,20 @@ class ServerStoreContract:
         store.close_stream("s")
         time.sleep(0.6)
         assert store.get("s") is not None, "the second close did not touch"
+
+    def test_get_or_create_says_whether_it_made_the_stream(self, store):
+        _needs_get_or_create(store)
+        made, created = store.get_or_create("s", initial_data=b"first")
+        again, created_again = store.get_or_create("s", initial_data=b"second")
+        assert (created, created_again) == (True, False)
+        assert made == again == store.get("s")
+        assert [m.data for m in store.read("s")[0]] == [b"first"]
+
+    def test_get_or_create_returns_a_stream_that_has_already_expired(self, store):
+        _needs_get_or_create(store)
+        stream, created = store.get_or_create("s", expires_at="2020-01-01T00:00:00Z")
+        assert (stream.expires_at, created) == ("2020-01-01T00:00:00Z", True)
+        assert store.get("s") is None
 
     def test_an_expired_stream_can_be_created_again_differently(self, store):
         """An expired stream is absent: creating its path again with another

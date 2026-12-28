@@ -24,7 +24,14 @@ from collections.abc import Callable, Iterable
 from typing import Any, Protocol, runtime_checkable
 
 from .outcomes import Outcome
-from .types import AppendOptions, AppendResult, CloseResult, Offset, StreamMessage
+from .types import (
+    AppendOptions,
+    AppendResult,
+    CloseResult,
+    Offset,
+    StreamMessage,
+    StreamNotFound,
+)
 from .types import Stream as StreamMetadata
 
 
@@ -183,7 +190,8 @@ class StreamServerStore(WritableStore, Protocol):
         protocol server *does* pass them (`PUT` carries content type, TTL,
         expiry, an initial body, and `Stream-Closed`), so a server store must
         accept the full keyword surface. Raises `StreamConfigConflict` if the
-        stream exists with a different configuration.
+        stream exists with a different configuration. A stream whose expiry has
+        already passed is still created.
         """
         ...
 
@@ -330,6 +338,55 @@ class SignalsNewMessages(Protocol):
     def new_messages_event(self, path: str) -> asyncio.Event | None:
         """An event set on the next change to `path`, or None to poll."""
         ...
+
+
+@runtime_checkable
+class ReportsCreated(Protocol):
+    """An optional extra for a store that can say whether a create made the stream.
+
+    `create` answers a repeat with the stream that is already there, so its caller
+    cannot tell which happened. Looking first does not settle it when two requests
+    create one stream at once, and a client told "created" believes the body it sent
+    was stored. A server falls back to looking first for a store without this.
+    """
+
+    def get_or_create(
+        self,
+        path: str,
+        *,
+        content_type: str | None = None,
+        ttl_seconds: int | None = None,
+        expires_at: str | None = None,
+        initial_data: bytes | None = None,
+        closed: bool = False,
+    ) -> tuple[StreamMetadata, bool]:
+        """`create`, returning the stream as `get` would and whether this call made it.
+
+        The stream is returned even when it has already expired, which `get` hides.
+        """
+        ...
+
+
+def create_and_report(
+    store: StreamServerStore, path: str, **options: Any
+) -> tuple[StreamMetadata, bool]:
+    """Create `path` on any server store: the stream, and whether this call made it.
+
+    A store without `ReportsCreated` is asked whether the stream exists first, so a
+    create racing another there may report wrongly. If its `create` returns no
+    `Stream` either, one that has already expired raises `StreamNotFound`.
+    """
+    if isinstance(store, ReportsCreated):
+        return store.get_or_create(path, **options)
+    created = not store.has(path)
+    made = store.create(path, **options)
+    stream = store.get(path)
+    if stream is None:
+        # Already expired, so only what `create` returned still describes it.
+        if not isinstance(made, StreamMetadata):
+            raise StreamNotFound(f"Stream not found: {path}")
+        stream = made
+    return stream, created
 
 
 @runtime_checkable

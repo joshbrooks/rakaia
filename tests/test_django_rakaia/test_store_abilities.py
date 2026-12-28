@@ -18,6 +18,7 @@ from rakaia import (
     InMemoryConsumerCursorStore,
     KeepsGeneration,
     ListsStreams,
+    ReportsCreated,
     ReportsGeneration,
     ReportsSeq,
 )
@@ -28,11 +29,29 @@ from rakaia.subscription import generation_of
 
 STREAM_STORES = {
     StreamStore: {ReportsGeneration, AdoptsGeneration, ListsStreams, ReportsSeq},
-    JsonlStreamStore: {ReportsGeneration, AdoptsGeneration, ListsStreams, ReportsSeq},
-    DjangoStreamStore: {ReportsGeneration, AdoptsGeneration, ListsStreams, ReportsSeq},
-    StampedOffsetStore: {ReportsGeneration},
+    JsonlStreamStore: {
+        ReportsCreated,
+        ReportsGeneration,
+        AdoptsGeneration,
+        ListsStreams,
+        ReportsSeq,
+    },
+    DjangoStreamStore: {
+        ReportsCreated,
+        ReportsGeneration,
+        AdoptsGeneration,
+        ListsStreams,
+        ReportsSeq,
+    },
+    StampedOffsetStore: {ReportsCreated, ReportsGeneration},
 }
-ABILITIES = [ReportsGeneration, AdoptsGeneration, ListsStreams, ReportsSeq]
+ABILITIES = [
+    ReportsCreated,
+    ReportsGeneration,
+    AdoptsGeneration,
+    ListsStreams,
+    ReportsSeq,
+]
 
 
 @pytest.mark.parametrize("store", STREAM_STORES, ids=lambda s: s.__name__)

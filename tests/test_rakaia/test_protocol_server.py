@@ -14,7 +14,7 @@ import httpx
 import pytest
 import pytest_asyncio
 
-from rakaia import StreamStore
+from rakaia import JsonlStreamStore, StampedOffsetStore, StreamStore
 from rakaia.protocol_server import _fault_injection_enabled_by_env
 from rakaia.types import INITIAL_OFFSET
 from tests.asgi_client import asgi_client
@@ -98,6 +98,68 @@ class TestCreate:
             },
         )
         assert response.status_code == 400
+
+    @pytest.mark.parametrize(
+        "expiry",
+        [{"Stream-Expires-At": "2020-01-01T00:00:00Z"}, {"Stream-TTL": "0"}],
+        ids=["past date", "no time to live"],
+    )
+    @pytest.mark.parametrize("kind", ["memory", "file", "stamped"])
+    async def test_a_stream_that_has_already_expired_is_created(
+        self, kind: str, expiry: dict[str, str], tmp_path
+    ):
+        store = {
+            "memory": StreamStore,
+            "file": lambda: JsonlStreamStore(tmp_path),
+            "stamped": lambda: StampedOffsetStore(StreamStore(), stamp=lambda _: "a"),
+        }[kind]()
+        async with asgi_client(store) as client:
+            response = await client.put(
+                "/foo", headers={"content-type": "text/plain", **expiry}, content=b"hi"
+            )
+            assert response.status_code == 201
+            assert response.headers["location"].endswith("/foo")
+            assert response.headers["Stream-Next-Offset"] != INITIAL_OFFSET
+            assert (await client.get("/foo")).status_code == 404
+
+    async def test_a_store_whose_create_returns_nothing_can_be_served(self):
+        class ReturnsNothing(StreamStore):
+            def create(self, path: str, **options):  # type: ignore[override]
+                super().create(path, **options)
+
+        async with asgi_client(ReturnsNothing()) as client:
+            text = {"content-type": "text/plain"}
+            live = await client.put("/live", headers=text)
+            expired = await client.put("/old", headers={**text, "Stream-TTL": "0"})
+        assert (live.status_code, live.headers["Stream-Next-Offset"]) == (
+            201,
+            INITIAL_OFFSET,
+        )
+        assert expired.status_code == 404
+
+    @pytest.mark.parametrize("stamped", [False, True])
+    async def test_a_create_that_loses_a_race_is_told_the_stream_exists(
+        self, stamped: bool, tmp_path
+    ):
+        """The other create lands once this one holds no answer yet: just before
+        the file store takes the stream's lock."""
+        other = JsonlStreamStore(tmp_path)
+
+        class LosesTheRace(JsonlStreamStore):
+            def _stream_lock(self, path: str, *, create: bool = False):
+                other.create(path, content_type="text/plain", initial_data=b"winner")
+                return super()._stream_lock(path, create=create)
+
+        store = LosesTheRace(tmp_path)
+        async with asgi_client(
+            StampedOffsetStore(store, stamp=lambda _: "a") if stamped else store
+        ) as client:
+            response = await client.put(
+                "/foo", headers={"content-type": "text/plain"}, content=b"loser"
+            )
+        assert response.status_code == 200
+        assert "location" not in response.headers
+        assert [m.data for m in other.read("/foo")[0]] == [b"winner"]
 
     async def test_create_with_initial_data(self, client: httpx.AsyncClient):
         response = await client.put(

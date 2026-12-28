@@ -2,6 +2,8 @@
 
 ## 2026-12-28
 
+* **Update**: [Protocol & streams](concepts/protocol-and-streams.md) — `ReportsCreated`:
+  a store can say whether a create made the stream (#456).
 * **Update**: [Versioned handlers & replay](concepts/versioned-handlers-and-replay.md) —
   `FindingKind`, the kind of an `OrderFinding`.
 * **Note**: released as 0.17.0. Two creates of one stream at the same moment no longer collide on

@@ -175,12 +175,13 @@ of the tags. It must not extend the stream's TTL
 window, and `check_tagged_read` and `pick_tagged` (both exported from `rakaia`) hold the
 argument checks and the matching the built-in stores share.
 
-Three more abilities are optional, and each has a contract a caller checks with
+Five more abilities are optional, and each has a contract a caller checks with
 `isinstance`, so a store qualifies by having the method, without inheriting
 anything:
 
 | Give your store | And it is | Which lets |
 |---|---|---|
+| `get_or_create(path, ...)` | `ReportsCreated` | the protocol server tell the slower of two clients creating one stream that it already existed |
 | `get_generation(path)` | `ReportsGeneration` | a consumer notice its stream was deleted and created again, and `StampedOffsetStore` wrap it |
 | `adopt_generation(path, generation)` | `AdoptsGeneration` | `migrate_stream` keep a copied stream's stamp, so consumers resume |
 | `list_paths()` | `ListsStreams` | `migrate_all` find every stream to copy |

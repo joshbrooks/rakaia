@@ -9,6 +9,23 @@ runnable demo for each.
 
 ## [Unreleased]
 
+### Added
+
+- **A store can say whether a create made the stream.** `get_or_create(path, ...)`
+  returns the stream and whether this call made it, on the Django and file stores and
+  through `StampedOffsetStore`. The contract is `ReportsCreated`, and it is optional for
+  a store of your own; the server store contract suite checks it on a store that has it
+  and skips those two tests on one that does not.
+
+### Fixed
+
+- **Of two clients creating one stream at once, only one is told it created it.** The
+  protocol server answered `201 Created` to both on the Django and file stores, although
+  the slower one's body was not stored; that one now gets `200 OK` (#456).
+- **Creating a stream that has already expired no longer fails.** A `PUT` with a
+  `Stream-Expires-At` in the past or a `Stream-TTL` of 0 raised inside the server, on
+  every store. It now answers `201 Created`, and later reads answer 404 (#457).
+
 ## [0.17.0] - 2026-12-28
 
 ### Added

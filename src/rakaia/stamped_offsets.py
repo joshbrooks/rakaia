@@ -19,7 +19,12 @@ from dataclasses import replace
 from typing import Any
 
 from .offsets import MAX_OFFSET_LENGTH, after, is_syntactically_valid
-from .protocols import ReportsGeneration, SignalsNewMessages, StreamServerStore
+from .protocols import (
+    ReportsGeneration,
+    SignalsNewMessages,
+    StreamServerStore,
+    create_and_report,
+)
 from .types import (
     AppendOptions,
     AppendResult,
@@ -141,10 +146,15 @@ class StampedOffsetStore:
     def create(self, path: str, **kwargs: Any) -> Any:
         return self.store.create(path, **kwargs)
 
+    def get_or_create(self, path: str, **kwargs: Any) -> tuple[Stream, bool]:
+        stream, created = create_and_report(self.store, path, **kwargs)
+        return self._stream_out(path, stream), created
+
     def get(self, path: str) -> Stream | None:
         stream = self.store.get(path)
-        if stream is None:
-            return None
+        return None if stream is None else self._stream_out(path, stream)
+
+    def _stream_out(self, path: str, stream: Stream) -> Stream:
         prefix = self._prefix(path, stream.generation)
         return replace(stream, current_offset=self._out(prefix, stream.current_offset))
 

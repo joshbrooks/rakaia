@@ -740,6 +740,46 @@ class JsonlStreamStore:
         initial_data: bytes | None = None,
         closed: bool = False,
     ) -> Stream:
+        stream, _ = self._create(
+            path,
+            content_type=content_type,
+            ttl_seconds=ttl_seconds,
+            expires_at=expires_at,
+            initial_data=initial_data,
+            closed=closed,
+        )
+        return stream
+
+    def get_or_create(
+        self,
+        path: str,
+        *,
+        content_type: str | None = None,
+        ttl_seconds: int | None = None,
+        expires_at: str | None = None,
+        initial_data: bytes | None = None,
+        closed: bool = False,
+    ) -> tuple[Stream, bool]:
+        """`create`, and whether this call made the stream; see `ReportsCreated`."""
+        return self._create(
+            path,
+            content_type=content_type,
+            ttl_seconds=ttl_seconds,
+            expires_at=expires_at,
+            initial_data=initial_data,
+            closed=closed,
+        )
+
+    def _create(
+        self,
+        path: str,
+        *,
+        content_type: str | None,
+        ttl_seconds: int | None,
+        expires_at: str | None,
+        initial_data: bytes | None,
+        closed: bool,
+    ) -> tuple[Stream, bool]:
         # Before the lock, which makes the stream's folder: a refused expiry
         # must not leave one behind for `list_paths` to report. `decide_create`
         # checks it again, harmlessly.
@@ -769,7 +809,7 @@ class JsonlStreamStore:
                 permanent=self.permanent,
             ):
                 assert existing is not None
-                return self._as_stream(path, existing)
+                return self._as_stream(path, existing), False
 
             now = time.time()
             meta = _Meta(
@@ -804,7 +844,7 @@ class JsonlStreamStore:
                     # explicit, and it retires no high mark.
                     self._delete_files(path, retire=False)
                     raise
-            return self._as_stream(path, meta)
+            return self._as_stream(path, meta), True
 
     def _as_stream(self, path: str, meta: _Meta) -> Stream:
         ttl_seconds, expires_at = stream_rules.reported_expiry(

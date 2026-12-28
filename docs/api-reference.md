@@ -42,6 +42,7 @@ page is the contract.
 | `WritableStore` | `rakaia` | `(*args, **kwargs)` | A store the event-sourcing framework both writes to and reads from. |
 | `StreamServerStore` | `rakaia` | `(*args, **kwargs)` | A store that can back a Durable Streams **protocol server**. |
 | `TaggedReads` | `rakaia` | `(*args, **kwargs)` | An optional extra for a store that can return the events carrying given tags. |
+| `ReportsCreated` | `rakaia` | `(*args, **kwargs)` | An optional extra for a store that can say whether a create made the stream. |
 | `ReportsGeneration` | `rakaia` | `(*args, **kwargs)` | An optional extra for a store that stamps each creation of a stream. |
 | `ReportsSeq` | `rakaia` | `(*args, **kwargs)` | An optional extra for a store that can say where an offset falls in a stream. |
 | `AdoptsGeneration` | `rakaia` | `(*args, **kwargs)` | An optional extra for a store that can take another store's stream stamp. |
@@ -345,6 +346,6 @@ page is the contract.
 
 ## Appendix — coverage
 
-239 exported names across 17 sections. 215 carry a docstring; 24 do not and show `—` above.
+240 exported names across 17 sections. 216 carry a docstring; 24 do not and show `—` above.
 
 Undocumented: `AnyEffect`, `ChangeLabel`, `DEFAULT_NORMALIZERS`, `ENVELOPE_TS`, `EXCEPTION_TYPE_KEY`, `Effect`, `GREEN`, `HANDLERS_META_STREAM`, `HandlerResult`, `MAX_CORRELATION_ID_LENGTH`, `MAX_TAG_LENGTH`, `Normalizer`, `Offset`, `ProducerValidationResult`, `REASON_CODES`, `RED`, `REDUCERS_META_STREAM`, `RowAccessor`, `SCRATCH_PATH`, `UNHANDLED`, `UPCASTERS_META_STREAM`, `VACUOUS`, `__version__`, `app`.
