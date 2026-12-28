@@ -71,6 +71,17 @@ async def test_an_offset_under_another_app_stamp_answers_410() -> None:
     assert read.status_code == 410
 
 
+async def test_the_offset_a_create_answers_with_can_be_read_from() -> None:
+    store, _, _ = _stamped()
+    async with asgi_client(store) as client:
+        created = await client.put("/s", headers=JSON, content=b'{"n":1}')
+        await client.post("/s", content=b'{"n":2}', headers=JSON)
+        offset = created.headers["stream-next-offset"]
+        read = await client.get("/s", params={"offset": offset})
+
+    assert (read.status_code, read.json()) == (200, [{"n": 2}])
+
+
 async def test_an_offset_past_the_tail_answers_410() -> None:
     """A restore can bring back an older copy under the same stamps; an offset
     past its tail is the sign."""

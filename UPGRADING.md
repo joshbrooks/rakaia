@@ -15,6 +15,18 @@ ones you are crossing.
 
 ---
 
+# 0.17.1
+
+## The protocol server creates through `get_or_create`
+
+On a store that has `get_or_create`, which the Django and file stores and
+`StampedOffsetStore` now do, a `PUT` calls it and no longer calls `create`. If you subclass one of them and override
+`create`, your override stops running for a client's `PUT`, and nothing says so: override
+`get_or_create` as well. Calls to `create` from Python are unchanged, and so is a store
+of your own without `get_or_create`.
+
+---
+
 # 0.17.0
 
 ## A store you wrote yourself must fill `AppendResult.messages`

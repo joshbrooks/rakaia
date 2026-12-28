@@ -577,6 +577,47 @@ class DjangoStreamStore:
         re-create. A stream given one before the switch was turned on compares as
         having none, as `get` reports.
         """
+        stream, _ = self._create(
+            path,
+            content_type=content_type,
+            ttl_seconds=ttl_seconds,
+            expires_at=expires_at,
+            initial_data=initial_data,
+            closed=closed,
+        )
+        return stream
+
+    def get_or_create(
+        self,
+        path: str,
+        *,
+        content_type: str | None = None,
+        ttl_seconds: int | None = None,
+        expires_at: str | None = None,
+        initial_data: bytes | None = None,
+        closed: bool = False,
+    ) -> tuple[ProtocolStream, bool]:
+        """`create`, and whether this call made the stream; see `ReportsCreated`."""
+        row, created = self._create(
+            path,
+            content_type=content_type,
+            ttl_seconds=ttl_seconds,
+            expires_at=expires_at,
+            initial_data=initial_data,
+            closed=closed,
+        )
+        return self._as_stream(row), created
+
+    def _create(
+        self,
+        path: str,
+        *,
+        content_type: str | None,
+        ttl_seconds: int | None,
+        expires_at: str | None,
+        initial_data: bytes | None,
+        closed: bool,
+    ) -> tuple[Stream, bool]:
         requested = stream_rules.StreamConfig(
             content_type, ttl_seconds, expires_at, closed
         )
@@ -601,7 +642,7 @@ class DjangoStreamStore:
             existing = self._get_if_not_expired(path)
             if not is_new(existing):
                 assert existing is not None
-                return existing
+                return existing, False
 
             stream, created = self._streams().get_or_create(
                 stream_id=path,
@@ -617,12 +658,12 @@ class DjangoStreamStore:
                 # Another create committed first: its stream is the existing one,
                 # and a different configuration is refused as usual.
                 is_new(stream)
-                return stream
+                return stream, False
             if initial_data:
                 self._write_plan(
                     stream, plan_initial_write(stream.content_type, initial_data)
                 )
-            return stream
+            return stream, True
 
     def close_stream(
         self,
@@ -1057,8 +1098,9 @@ class DjangoStreamStore:
         as unset.
         """
         row = self._get_if_not_expired(path)
-        if row is None:
-            return None
+        return None if row is None else self._as_stream(row)
+
+    def _as_stream(self, row: Stream) -> ProtocolStream:
         ttl_seconds, expires_at = stream_rules.reported_expiry(
             row.ttl_seconds, row.expires_at, permanent=self._permanent
         )

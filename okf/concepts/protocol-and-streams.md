@@ -39,6 +39,9 @@ Imported from `rakaia`:
   `ExpectedCountMismatch` (`expected`, `actual`). Sees every write, model saves
   included, which `seq` does not. A store of your own fills `StreamFacts.message_count`
   when `asks_for_count(items)` says a batch needs it.
+* `ReportsCreated` — `get_or_create(path, ...)`, the stream and whether this call made
+  it. The Django and file stores have it, and `StampedOffsetStore` passes it on; the
+  protocol server answers 201 or 200 from it. A store without it is asked `has` first.
 * `ReportsSeq` — `seq_of(path, offset)`, how many messages are at or before an
   offset: the seq the next message gets, and the stream's length at its current
   offset. All three stores have it; `append_and_project` numbers its events with it.

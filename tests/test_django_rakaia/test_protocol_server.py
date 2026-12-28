@@ -49,6 +49,14 @@ class TestTheProtocolOverTheDurableStore:
         assert read.status_code == 200
         assert read.json() == [{"id": 1}]
 
+    async def test_a_stream_that_has_already_expired_is_created(
+        self, client: httpx.AsyncClient
+    ) -> None:
+        headers = {**JSON, "Stream-Expires-At": "2020-01-01T00:00:00Z"}
+        created = await client.put("/s", headers=headers, content=b'{"id": 1}')
+        assert created.status_code == 201
+        assert (await client.get("/s")).status_code == 404
+
     async def test_read_returns_a_json_array_not_ndjson(
         self, client: httpx.AsyncClient
     ) -> None:

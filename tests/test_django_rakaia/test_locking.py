@@ -983,6 +983,19 @@ class TestTwoCreatesOfOneStream:
         ]
 
     @requires_row_locks
+    def test_the_loser_is_told_it_did_not_make_the_stream(self) -> None:
+        store = DjangoStreamStore()
+        made: list[bool] = []
+
+        _create_while_another_create_is_uncommitted(
+            store,
+            lambda: made.append(store.get_or_create("race")[1]),
+            lambda: made.append(store.get_or_create("race")[1]),
+        )
+
+        assert made == [True, False]
+
+    @requires_row_locks
     def test_the_losers_own_transaction_carries_on(self) -> None:
         store = DjangoStreamStore()
 

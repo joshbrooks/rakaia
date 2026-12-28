@@ -37,7 +37,7 @@ from ._asgi import (
 )
 from .live_read import LiveRead, Page
 from .offsets import ForeignOffset
-from .protocols import StreamServerStore
+from .protocols import StreamServerStore, create_and_report
 from .read_body import catch_up_body, sse_encoding, sse_frames
 from .read_decision import (
     STREAM_CLOSED_HEADER_RESP,
@@ -711,11 +711,10 @@ async def _handle_create(
     # Read body
     body = await read_body(receive)
 
-    is_new = not await store.run_sync(store.has, path)
-
-    # Create stream (may raise ValueError for config mismatch)
-    await store.run_sync(
-        store.create,
+    # One call, so the answer is about this create and not one that raced it.
+    stream, is_new = await store.run_sync(
+        create_and_report,
+        store,
         path,
         content_type=content_type,
         ttl_seconds=ttl_seconds,
@@ -723,9 +722,6 @@ async def _handle_create(
         initial_data=body if len(body) > 0 else None,
         closed=create_closed,
     )
-
-    stream = await store.run_sync(store.get, path)
-    assert stream is not None
 
     headers: dict[str, str] = {
         **cors,
