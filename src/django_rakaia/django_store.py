@@ -563,7 +563,9 @@ class DjangoStreamStore:
 
         Re-creating with the *same* configuration returns the existing stream;
         with a different one it raises `StreamConfigConflict`, matching the
-        in-memory store.
+        in-memory store. Two creates at the same moment are no different: the one
+        that loses the race compares itself with the stream the other made, and the
+        caller's own transaction stays usable.
 
         Runs in a transaction, like every other write path: `initial_data`
         routes through offset allocation, whose `select_for_update()` demands one
@@ -575,10 +577,12 @@ class DjangoStreamStore:
         re-create. A stream given one before the switch was turned on compares as
         having none, as `get` reports.
         """
-        self._reap_if_expired(path)
-        with transaction.atomic(using=self._using):
-            existing = self._get_if_not_expired(path)
-            if not stream_rules.decide_create(
+        requested = stream_rules.StreamConfig(
+            content_type, ttl_seconds, expires_at, closed
+        )
+
+        def is_new(existing: Stream | None) -> bool:
+            return stream_rules.decide_create(
                 path,
                 None
                 if existing is None
@@ -588,23 +592,32 @@ class DjangoStreamStore:
                     existing.expires_at,
                     existing.closed,
                 ),
-                stream_rules.StreamConfig(
-                    content_type, ttl_seconds, expires_at, closed
-                ),
+                requested,
                 permanent=self._permanent,
-            ):
+            )
+
+        self._reap_if_expired(path)
+        with transaction.atomic(using=self._using):
+            existing = self._get_if_not_expired(path)
+            if not is_new(existing):
                 assert existing is not None
                 return existing
 
-            now = time.time()
-            stream = self._streams().create(
+            stream, created = self._streams().get_or_create(
                 stream_id=path,
-                content_type=content_type,
-                ttl_seconds=ttl_seconds,
-                expires_at=expires_at,
-                last_activity_at=now,
-                closed=closed,
+                defaults={
+                    "content_type": content_type,
+                    "ttl_seconds": ttl_seconds,
+                    "expires_at": expires_at,
+                    "last_activity_at": time.time(),
+                    "closed": closed,
+                },
             )
+            if not created:
+                # Another create committed first: its stream is the existing one,
+                # and a different configuration is refused as usual.
+                is_new(stream)
+                return stream
             if initial_data:
                 self._write_plan(
                     stream, plan_initial_write(stream.content_type, initial_data)

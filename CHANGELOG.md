@@ -85,6 +85,11 @@ runnable demo for each.
 
 ### Fixed
 
+- **Two requests creating the same stream at the same moment no longer collide.** On
+  Postgres the Django store's slower one used to raise `IntegrityError`, which also broke
+  the transaction it was called in. It now gets the stream the other made, or
+  `StreamConfigConflict` if it asked for a different configuration, and its
+  `initial_data` is not written a second time.
 - **A misspelt `on_error` or `on_drift` is refused.** `on_error="hault"` used to act as
   `"skip"`, passing over the failed event for good, and an unknown `on_drift` as
   `"warn"`. Both now raise `ValueError` before an event is applied. An executor reporting
