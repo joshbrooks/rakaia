@@ -47,16 +47,20 @@ SQLite if you mark a class with it, which would also skip the failures that *are
 visible there: an aliased write that does not roll back fails on SQLite, while a
 `select_for_update` raise cannot happen at all. Marking per test keeps the
 SQLite-visible cases running on the default leg.
+
+`TestTwoCreatesOfOneStream`, at the end, is a race without a row lock: two creates
+meet on the unique stream path instead.
 """
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from typing import Any
 
 import pytest
-from django.db import connection, connections, transaction
+from django.db import IntegrityError, connection, connections, transaction
 from django.db.models import QuerySet
 from django.test.utils import CaptureQueriesContext
 
@@ -66,7 +70,7 @@ from django_rakaia.effect_executor import DjangoExecutor
 from django_rakaia.models import Stream
 from django_rakaia.subscription import commit_cursor
 from rakaia.effects import Retire, Transition
-from rakaia.types import AppendOptions
+from rakaia.types import AppendOptions, StreamConfigConflict
 
 from .models import Alert
 
@@ -910,3 +914,117 @@ class TestTwoWorkersTakeTurns:
             "the second worker applied events the first was already applying -- "
             f"the cursor row was not locked for the pass: {applied}"
         )
+
+
+def _create_while_another_create_is_uncommitted(
+    store: DjangoStreamStore, first: Any, second: Any
+) -> None:
+    """Run `second` while `first`'s new stream is written but not yet committed.
+
+    `second` therefore finds no stream, tries to insert one, and waits on the
+    unique path. `first` commits once the server shows it waiting.
+    """
+    first_wrote = threading.Event()
+    release_first = threading.Event()
+    waited: list[bool] = []
+
+    def run_first() -> None:
+        with transaction.atomic(using=store.using):
+            first()
+            first_wrote.set()
+            assert release_first.wait(timeout=20)
+
+    def run_second() -> None:
+        assert first_wrote.wait(timeout=10)
+        second()
+
+    def referee() -> None:
+        assert first_wrote.wait(timeout=10)
+        try:
+            waited.append(_a_worker_is_waiting_on_a_lock())
+        finally:
+            release_first.set()
+
+    _run(run_first, run_second, referee)
+    assert waited == [True], "the second create never met the first; no race was run"
+
+
+@pytest.mark.django_db(transaction=True, databases=["default", "overlay"])
+class TestTwoCreatesOfOneStream:
+    """The create that loses the race takes the stream the other one made.
+
+    No row lock is involved: the unique path makes the loser wait, and it used
+    to raise `IntegrityError` once the winner committed.
+    """
+
+    @requires_row_locks
+    @pytest.mark.parametrize("using", [None, "overlay"])
+    def test_the_loser_gets_the_winners_stream(self, using: str | None) -> None:
+        store = DjangoStreamStore(using=using)
+        made: dict[str, Stream] = {}
+
+        def create(who: str) -> Any:
+            def inner() -> None:
+                made[who] = store.create(
+                    "race",
+                    content_type="application/json",
+                    initial_data=json.dumps({"from": who}).encode(),
+                )
+
+            return inner
+
+        _create_while_another_create_is_uncommitted(
+            store, create("first"), create("second")
+        )
+
+        assert made["second"].pk == made["first"].pk
+        assert [json.loads(m.data) for m in store.read("race")[0]] == [
+            {"from": "first"}
+        ]
+
+    @requires_row_locks
+    def test_the_losers_own_transaction_carries_on(self) -> None:
+        store = DjangoStreamStore()
+
+        def second() -> None:
+            with transaction.atomic():
+                store.create("before")
+                store.create("race")
+                store.append("race", b'{"from": "second"}')
+
+        _create_while_another_create_is_uncommitted(
+            store, lambda: store.create("race"), second
+        )
+
+        assert store.has("before")
+        assert [m.data for m in store.read("race")[0]] == [b'{"from": "second"}']
+
+    @requires_row_locks
+    def test_a_loser_asking_for_something_else_is_refused(self) -> None:
+        store = DjangoStreamStore()
+
+        def second() -> None:
+            with transaction.atomic():
+                with pytest.raises(StreamConfigConflict):
+                    store.create("race", content_type="text/plain", initial_data=b"x")
+                store.create("after")
+
+        _create_while_another_create_is_uncommitted(
+            store,
+            lambda: store.create("race", content_type="application/json"),
+            second,
+        )
+
+        assert store.has("after")
+        assert store.read("race")[0] == []
+
+    def test_an_integrity_error_that_is_not_the_race_is_raised(self) -> None:
+        store = DjangoStreamStore()
+
+        with transaction.atomic():
+            with pytest.raises(IntegrityError):
+                store.create("refused", closed=None)  # type: ignore[arg-type]
+            store.create("after")
+
+        assert not store.has("refused")
+        assert store.has("after")
