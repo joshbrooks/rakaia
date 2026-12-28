@@ -1899,6 +1899,47 @@ $ just cookbook-demo
 
 ---
 
+## 58. Let a type checker find the mistake
+
+**The problem.** A handler that returned a row instead of an effect, or a cursor saved
+with its arguments swapped, looked fine to an editor and failed when it ran. Worse,
+`on_error="hault"` did not fail at all: it acted as `"skip"` and passed over the event.
+
+Say what each thing is, and a type checker reports the first two before you run anything:
+
+```python
+from typing import Any
+
+from django_rakaia import commit_cursor
+from rakaia import Upsert, register_simple
+
+
+@register_simple("orders", "orders")
+def orders(event: dict[str, Any]) -> Upsert:  # returning the event would be reported
+    return Upsert("shop.Order", {"id": event["id"]})
+
+
+messages, _ = store.read("orders")
+commit_cursor("reporting", "orders", messages[-1].offset)  # an `Offset`, not any text
+```
+
+The third needs no type checker: a misspelt `on_error` or `on_drift` now raises
+`ValueError` before any event is applied. The fixed choices are enums, such as
+`OnErrorPolicy.HALT` and `OutcomeStatus.FAILED`, and the plain text still works when
+your code runs. What a type checker may newly report in yours is listed in
+[Upgrading](https://github.com/joshbrooks/rakaia/blob/main/UPGRADING.md).
+
+**See it.** No example covers it; `tests/typing/` holds the mistakes, each marked as one
+the checker must report:
+
+```console
+$ just typecheck
+```
+
+→ Deep dive: [Versioned handlers](versioned-handlers.md)
+
+---
+
 ## Where to go next
 
 - Want the reference for handlers, upcasters and drift? → [Versioned handlers](versioned-handlers.md)

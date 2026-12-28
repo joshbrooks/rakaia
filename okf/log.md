@@ -1,5 +1,16 @@
 # Directory Update Log
 
+## 2026-12-28
+
+* **Update**: [Versioned handlers & replay](concepts/versioned-handlers-and-replay.md) —
+  `FindingKind`, the kind of an `OrderFinding`.
+* **Note**: released as 0.17.0. Two creates of one stream at the same moment no longer collide on
+  the Django store; the fixed choices are enums and a misspelt `on_error` or `on_drift` raises
+  (#448, #449); a stream position is typed `Offset` (#450); an event can be read and written as a
+  frozen dataclass (#451, #452, #453); an append can state how many events it expects (#445);
+  and an append can wake a consumer through Django Tasks (#441). One `django_rakaia` migration,
+  `0015_stream_entry_plural`, which changes no table (#438).
+
 ## 2026-12-26
 
 * **Update**: [Versioned handlers & replay](concepts/versioned-handlers-and-replay.md) —
