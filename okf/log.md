@@ -4,6 +4,8 @@
 
 * **Update**: [Protocol & streams](concepts/protocol-and-streams.md) — `ReportsCreated`:
   a store can say whether a create made the stream (#456).
+* **Note**: released as 0.17.1. Of two clients creating one stream at once, only one is told it
+  created it, and creating a stream that has already expired no longer fails (#458).
 * **Update**: [Versioned handlers & replay](concepts/versioned-handlers-and-replay.md) —
   `FindingKind`, the kind of an `OrderFinding`.
 * **Note**: released as 0.17.0. Two creates of one stream at the same moment no longer collide on

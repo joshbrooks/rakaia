@@ -9,6 +9,8 @@ runnable demo for each.
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-28
+
 ### Added
 
 - **A store can say whether a create made the stream.** `get_or_create(path, ...)`
